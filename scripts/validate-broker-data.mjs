@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { deriveCity } from "./lib/locality.mjs";
 
 const brokers = JSON.parse(
   readFileSync(new URL("../src/data/brokers.json", import.meta.url), "utf8")
@@ -110,6 +111,21 @@ for (const broker of brokers) {
 
   if (broker.previousName !== undefined && broker.previousName === broker.name) {
     errors.push(`${broker.id}: previousName equals the current name, so it says nothing`);
+  }
+
+  // A stored city must not contradict the record's own address. The rule is
+  // that city is the city of the SEBI-registered address, and the address is
+  // printed on the page, so a mismatch is visible to any reader who looks.
+  // Addresses the vocabulary cannot place, or places ambiguously, are left to
+  // the stored value: absence of a signal is not a contradiction.
+  if (typeof broker.address === "string" && typeof broker.city === "string") {
+    const derived = deriveCity(broker.address);
+    if (derived.city && derived.city !== broker.city) {
+      errors.push(
+        `${broker.id}: stored city "${broker.city}" contradicts its address, which resolves to ` +
+          `"${derived.city}" via "${derived.matchedTerm}"`
+      );
+    }
   }
 
   // Every listed record needs an exchange. The one exception is a record kept

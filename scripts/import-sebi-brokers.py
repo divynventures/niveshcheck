@@ -52,7 +52,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "src" / "data" / "sources"
 LIVE_DATA = ROOT / "src" / "data" / "brokers.json"
-STAGING_FILE = ROOT / "src" / "data" / "brokers-staging.json"
+# Deliberately outside src/: the staging table is the importer's working
+# output, not application data, and nothing the app builds may import it.
+STAGING_FILE = ROOT / "data" / "brokers-staging.json"
 VOCABULARY_FILE = Path(__file__).resolve().parent / "data" / "locality-city-map.json"
 REDIRECTS_FILE = ROOT / "src" / "lib" / "broker-redirects.ts"
 

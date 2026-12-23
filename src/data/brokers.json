@@ -84,8 +84,8 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "upstox",
     "address": "809, New Delhi House Barakhamba Road, Connaught Place, Central Delhi, Delhi,",
-    "city": "Mumbai",
-    "state": "Maharashtra",
+    "city": "Delhi",
+    "state": "Delhi",
     "website": "https://upstox.com",
     "segments": [
       "Equity",
@@ -253,8 +253,8 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "paytm-money",
     "address": "1ST FLOOR, DEVIKA TOWER1ST FLOOR, DEVIKA TOWER NEHRU PLACE",
-    "city": "Noida",
-    "state": "Uttar Pradesh",
+    "city": "Delhi",
+    "state": "Delhi",
     "website": "https://www.paytmmoney.com",
     "segments": [
       "Equity",
@@ -829,7 +829,7 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "arham-share",
     "address": "416-417 A, X-Change Plaza, Commercial Tower Block 53-E, GIFT City",
-    "city": "Gandhinagar",
+    "city": "GIFT City",
     "state": "Gujarat",
     "website": "https://www.arhamshare.com",
     "segments": [
@@ -1166,7 +1166,7 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "jainam-broking",
     "address": "P03-02C, P03-02D, P03-02E, 3rd Floor, WTC Tower (51A), Road 5E, Block 51, Zone 5, DTA, Gift City",
-    "city": "Gandhinagar",
+    "city": "GIFT City",
     "state": "Gujarat",
     "website": "https://www.jainam.in",
     "segments": [
@@ -3637,8 +3637,8 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "fortufusion-stock-broking-services-llp",
     "address": "Office No. 113 and 114,  Ambition Tower, D-46-B,Malan ka  chauraha Agrasen Circle, Subhash Marg C-Scheme,  Ashok Nagar",
-    "city": "Agra",
-    "state": "Uttar Pradesh",
+    "city": "Jaipur",
+    "state": "Rajasthan",
     "exchanges": [
       "NSE"
     ]
@@ -3667,8 +3667,8 @@
     "registrationReviewedAt": "2026-12-22",
     "slug": "zanskar-securities-private-limited",
     "address": "Office No 1402, Regalia, 14th Floor, DTA Zone, Plot. 56C,Zone 5, Gift City,",
-    "city": "Agra",
-    "state": "Uttar Pradesh",
+    "city": "GIFT City",
+    "state": "Gujarat",
     "exchanges": [
       "BSE",
       "MSEI",
