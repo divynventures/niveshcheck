@@ -7,6 +7,8 @@ const errors = [];
 const seenRegistrationNumbers = new Set();
 const seenSlugs = new Set();
 const registrationNumberPattern = /^INZ\d{9}$/;
+// A broker slugged "page" would be shadowed by the /brokers/page/[n] route.
+const reservedSlugs = new Set(["page"]);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 function requireText(broker, field) {
@@ -44,6 +46,12 @@ for (const broker of brokers) {
     errors.push(`${broker.id}: duplicate slug ${broker.slug}`);
   }
   seenSlugs.add(broker.slug);
+
+  if (reservedSlugs.has(broker.slug)) {
+    errors.push(
+      `${broker.id}: slug "${broker.slug}" is reserved by the pagination route and would be unreachable`
+    );
+  }
 
   if (!datePattern.test(broker.registrationReviewedAt)) {
     errors.push(`${broker.id}: invalid review date ${broker.registrationReviewedAt}`);

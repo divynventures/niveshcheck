@@ -4,20 +4,21 @@ import Script from "next/script";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { siteUrl } from "@/lib/metadata";
 
 const inter = Inter({ subsets: ["latin"] });
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "NiveshCheck Editorial Team",
-  url: "https://niveshcheck.in",
+  url: siteUrl,
   email: "hello@niveshcheck.in",
   description:
     "An independent directory that organizes publicly available information about stock brokers in India.",
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.niveshcheck.in"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "NiveshCheck – SEBI Registered Stock Brokers in India",
     template: "%s | NiveshCheck",
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
     title: "NiveshCheck – SEBI Registered Stock Brokers in India",
     description:
       "An independent directory of recorded stock-broker details with links to check the latest official record with SEBI.",
-    url: "https://www.niveshcheck.in",
+    url: siteUrl,
     siteName: "NiveshCheck",
     type: "website",
     locale: "en_IN",

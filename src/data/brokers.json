@@ -571,7 +571,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "smc-global",
     "address": "11/6B, Shanti Chambers, Pusa Road, New Delhi",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "website": "https://www.smctradeonline.com",
     "segments": [
@@ -896,7 +896,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "bajaj-capital",
     "address": "New Delhi",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "website": "https://www.bajajcapital.com",
     "segments": [
@@ -962,7 +962,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "centillion-capital",
     "address": "1171-72, AGGARWAL MILLENIUM TOWER-II, NETAJI SUBHASH PLACE, PITAMPURA",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "website": "https://www.centillioncap.com",
     "segments": [
@@ -1006,7 +1006,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "amar-alliance",
     "address": "105/38, Suryadeep Building, Wazirpur Commercial Complex",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "website": "https://www.amaralliance.com",
     "segments": [
@@ -1472,7 +1472,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "astitva-capital-market-private-limited",
     "address": "307, 3rd Floor, New Delhi House, Barakhamba Road,",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE",
@@ -1488,7 +1488,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "farsight-securities-ltd",
     "address": "17A 55 Floor No 2 Farsight Triveni Plaza Gurudwara Road Karol Bagh New Delhi",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE",
@@ -1505,7 +1505,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "integrated-master-securities-private-limited",
     "address": "303, NEW DELHI HOUSE 27, BARAKHAMBA ROAD",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "MSEI",
@@ -1521,7 +1521,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "moneywise-finvest-limited",
     "address": "11/6B , Shanti Chamber, Pusa Road, New Delhi - 110005, Delhi",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE",
@@ -1537,7 +1537,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "gurustox-limited",
     "address": "253-254, Tower B2, Spaze IT Park second floor, sector 49",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE",
@@ -1553,7 +1553,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "vls-finance-limited",
     "address": "FIRST FLOOR, 90, OKHLA INDUSTRIAL ESTATE, PHASE III, NEW DELHI",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE"
@@ -1568,7 +1568,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "shri-krishna-share-brokers-private-limited",
     "address": "C-15/201 Acharya Niketan, Mayur Vihar Phase-I New Delhi East",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE",
@@ -1584,7 +1584,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "power-gilt-fixed-income-debt-management-llp",
     "address": "D BLOCK, 14A FACTORY ROAD, FIRST FLOOR  NEW DELHI Delhi",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "MSEI"
@@ -1599,7 +1599,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "arcedge-securities-private-limited",
     "address": "81, SECOND FLOOR, DARYAGANJ, NEW DELHI",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "NSE"
@@ -2277,7 +2277,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "dexif-security-broking-private-limited",
     "address": "B-68, FIRST FLOOR, GULMOHAR PARK, NEW DELHI,",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE"
@@ -2292,7 +2292,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "shannon-finserve-private-limited",
     "address": "902, CABIN NO.3, IX FLOOR, NEW DELHI HOUSE, 27, BARAKHAMBA ROAD, CONNAUGHT PLACE, CENTRAL DELHI",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": [
       "BSE"
@@ -5868,7 +5868,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "inmacs-ltd",
     "address": "503,Chiranjiv Tower 43,Nehru Place",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": ["NSE"]
   },
@@ -6011,7 +6011,7 @@
     "registrationReviewedAt": "2026-08-21",
     "slug": "isf-securities-limited",
     "address": "5A/4B, Ansari Road Daryaganj",
-    "city": "New Delhi",
+    "city": "Delhi",
     "state": "Delhi",
     "exchanges": ["NSE"]
   },

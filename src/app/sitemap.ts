@@ -3,12 +3,33 @@ import brokersData from "@/data/brokers.json";
 import { Broker } from "@/lib/types";
 import { guides } from "@/lib/guides";
 import { exchangeDirectories } from "@/lib/exchanges";
+import { siteUrl } from "@/lib/metadata";
+import { indexableCitySlugs } from "@/lib/city-routes";
+import { cityListing, exchangeListing } from "@/lib/listings";
+import { allPageNumbers, listingPath } from "@/lib/pagination";
 
 const brokers = brokersData as Broker[];
-const baseUrl = "https://www.niveshcheck.in";
-const minimumIndexableCityListings = 5;
+const baseUrl = siteUrl;
 const sourceReviewDate = new Date("2026-08-21");
 const directoryUpdateDate = new Date("2026-08-22");
+
+/**
+ * Every paginated URL for a listing, page 1 included as the bare path.
+ * Each page self-canonicalises, so each is its own indexable canonical URL.
+ */
+function paginatedEntries(
+  basePath: string,
+  itemCount: number,
+  options: { lastModified: Date; changeFrequency: "weekly" | "monthly"; priority: number }
+): MetadataRoute.Sitemap {
+  return allPageNumbers(itemCount).map((page) => ({
+    url: `${baseUrl}${listingPath(basePath, page)}`,
+    lastModified: options.lastModified,
+    changeFrequency: options.changeFrequency,
+    // Deeper pages carry slightly less weight than the listing entry point.
+    priority: page === 1 ? options.priority : Math.max(0.1, options.priority - 0.2),
+  }));
+}
 
 export default function sitemap(): MetadataRoute.Sitemap {
   // Static pages
@@ -18,12 +39,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: directoryUpdateDate,
       changeFrequency: "weekly",
       priority: 1,
-    },
-    {
-      url: `${baseUrl}/brokers`,
-      lastModified: directoryUpdateDate,
-      changeFrequency: "weekly",
-      priority: 0.9,
     },
     {
       url: `${baseUrl}/faq`,
@@ -69,19 +84,22 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  // City pages
-  const cities = Array.from(new Set(brokers.map((b) => b.city))).filter(
-    (city) => brokers.filter((broker) => broker.city === city).length >= minimumIndexableCityListings
-  );
-  const cityPages: MetadataRoute.Sitemap = cities.map((city) => {
-    const slug = city.toLowerCase().replace(/\s+/g, "-");
-    return {
-      url: `${baseUrl}/city/${slug}`,
+  // Directory listing, paginated
+  const directoryPages = paginatedEntries("/brokers", brokers.length, {
+    lastModified: directoryUpdateDate,
+    changeFrequency: "weekly",
+    priority: 0.9,
+  });
+
+  // City pages: canonical slugs only, excluding redirected aliases and thin
+  // listings, which the page itself marks noindex.
+  const cityPages: MetadataRoute.Sitemap = indexableCitySlugs().flatMap((slug) =>
+    paginatedEntries(`/city/${slug}`, cityListing(slug).length, {
       lastModified: sourceReviewDate,
       changeFrequency: "weekly",
       priority: 0.7,
-    };
-  });
+    })
+  );
 
   // Broker detail pages
   const brokerPages: MetadataRoute.Sitemap = brokers.map((broker) => ({
@@ -98,12 +116,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  const exchangePages: MetadataRoute.Sitemap = exchangeDirectories.map((exchange) => ({
-    url: `${baseUrl}/exchange/${exchange.slug}`,
-    lastModified: sourceReviewDate,
-    changeFrequency: "weekly" as const,
-    priority: 0.7,
-  }));
+  const exchangePages: MetadataRoute.Sitemap = exchangeDirectories.flatMap((exchange) =>
+    paginatedEntries(`/exchange/${exchange.slug}`, exchangeListing(exchange.code).length, {
+      lastModified: sourceReviewDate,
+      changeFrequency: "weekly",
+      priority: 0.7,
+    })
+  );
 
-  return [...staticPages, ...guidePages, ...exchangePages, ...cityPages, ...brokerPages];
+  return [
+    ...staticPages,
+    ...directoryPages,
+    ...guidePages,
+    ...exchangePages,
+    ...cityPages,
+    ...brokerPages,
+  ];
 }

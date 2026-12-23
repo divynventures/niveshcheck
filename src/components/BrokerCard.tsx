@@ -1,8 +1,15 @@
 import Link from "next/link";
 import { formatBrokerName } from "@/lib/format-broker-name";
-import { Broker } from "@/lib/types";
+import { BrokerIndexEntry, indexEntryLegalName } from "@/lib/broker-index";
 
-export default function BrokerCard({ broker }: { broker: Broker }) {
+/**
+ * Accepts the slim index shape, which a full `Broker` also satisfies, so the
+ * same card renders on server-paginated listings and in client-side search
+ * results without shipping full records to the browser.
+ */
+export default function BrokerCard({ broker }: { broker: BrokerIndexEntry }) {
+  const legalName = indexEntryLegalName(broker);
+
   return (
     <Link
       href={`/brokers/${broker.slug}`}
@@ -13,15 +20,17 @@ export default function BrokerCard({ broker }: { broker: Broker }) {
           <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition">
             {formatBrokerName(broker.tradeName)}
           </h3>
-          <p className="text-sm text-gray-500 mt-0.5">{formatBrokerName(broker.name)}</p>
+          <p className="text-sm text-gray-500 mt-0.5">{formatBrokerName(legalName)}</p>
         </div>
       </div>
 
       <div className="space-y-2 text-sm text-gray-600">
-        <div className="flex justify-between">
-          <span className="text-gray-500">City</span>
-          <span className="font-medium text-gray-800">{broker.city}</span>
-        </div>
+        {broker.city && (
+          <div className="flex justify-between">
+            <span className="text-gray-500">City</span>
+            <span className="font-medium text-gray-800">{broker.city}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-gray-500">SEBI Reg.</span>
           <span className="font-medium text-gray-800 text-xs">{broker.sebiRegNo}</span>

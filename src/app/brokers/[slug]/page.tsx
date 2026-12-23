@@ -2,25 +2,54 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import brokersData from "@/data/brokers.json";
-import { formatBrokerName } from "@/lib/format-broker-name";
+import { abbreviateLegalSuffixes, formatBrokerName } from "@/lib/format-broker-name";
 import { absoluteUrl, createPageMetadata } from "@/lib/metadata";
 import { getSebiBrokerSearchUrl } from "@/lib/sebi";
 import { Broker } from "@/lib/types";
 import AnalyticsLink from "@/components/AnalyticsLink";
 import { getExchangeDirectoryByCode } from "@/lib/exchanges";
+import { canonicalCity, citySlug, minimumIndexableCityListings } from "@/lib/cities";
 
 const brokers = brokersData as Broker[];
-const minimumIndexableCityListings = 5;
 
-function getCitySlug(city: string) {
-  return city.toLowerCase().replace(/\s+/g, "-");
-}
-
-function hasIndexableCityPage(city: string) {
+function hasIndexableCityPage(city: string | null) {
+  const slug = citySlug(city);
+  if (!slug) return false;
   return (
-    brokers.filter((broker) => getCitySlug(broker.city) === getCitySlug(city)).length >=
+    brokers.filter((broker) => citySlug(broker.city) === slug).length >=
     minimumIndexableCityListings
   );
+}
+
+/** "2026-08-21" -> "21 August 2026" */
+function formatSourceDate(isoDate: string) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+const titleCharacterBudget = 60;
+
+/**
+ * Builds the page title. Entity suffixes are abbreviated here and only here,
+ * to buy characters for the registration number, which is never dropped or
+ * moved because it is what people search for. The H1, meta description and
+ * structured data all keep the full legal name.
+ */
+function buildBrokerTitle(displayName: string, regNo: string) {
+  const base = `${abbreviateLegalSuffixes(displayName)} SEBI Registration No. ${regNo}`;
+  const withBrand = `${base} | NiveshCheck`;
+
+  return withBrand.length > titleCharacterBudget ? base : withBrand;
+}
+
+/** Pulls a 6-digit Indian PIN code out of the recorded address, if present. */
+function extractPostalCode(address: string | undefined) {
+  const match = address?.match(/\b(\d{6})\b/);
+  return match ? match[1] : undefined;
 }
 
 export async function generateStaticParams() {
@@ -40,12 +69,23 @@ export async function generateMetadata({
   if (!broker) return { title: "Broker Not Found" };
 
   const brokerName = formatBrokerName(broker.tradeName);
+  const legalName = formatBrokerName(broker.name);
+  const sourceDate = formatSourceDate(broker.registrationReviewedAt);
+  const city = canonicalCity(broker.city);
+  const exchanges = broker.exchanges.join(", ");
 
-  return createPageMetadata({
-    title: `${brokerName} SEBI Registration Details`,
-    description: `View NiveshCheck's recorded SEBI registration number for ${brokerName} (${broker.sebiRegNo}), with a recorded source address in ${broker.city}, and verify the current record directly with SEBI.`,
-    pathname: `/brokers/${broker.slug}`,
-  });
+  return {
+    ...createPageMetadata({
+      title: buildBrokerTitle(brokerName, broker.sebiRegNo),
+      description:
+        `${broker.sebiRegNo}, SEBI list dated ${sourceDate}. ${legalName}` +
+        `${city ? ` has a recorded address in ${city}` : " has a recorded source address"}` +
+        `${exchanges ? ` and recorded ${exchanges} equity memberships` : ""}. ` +
+        "Check the current record with SEBI.",
+      pathname: `/brokers/${broker.slug}`,
+    }),
+    title: { absolute: buildBrokerTitle(brokerName, broker.sebiRegNo) },
+  };
 }
 
 export default async function BrokerDetailPage({
@@ -62,12 +102,9 @@ export default async function BrokerDetailPage({
   const legalName = formatBrokerName(broker.name);
   const sebiSearchUrl = broker.registrationSourceUrl ?? getSebiBrokerSearchUrl(broker.sebiRegNo);
   const cityIsIndexable = hasIndexableCityPage(broker.city);
-  const registrationReviewedAt = new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${broker.registrationReviewedAt}T00:00:00Z`));
+  const registrationReviewedAt = formatSourceDate(broker.registrationReviewedAt);
+  const city = canonicalCity(broker.city);
+  const postalCode = extractPostalCode(broker.address);
   const faqItems = [
     {
       question: `What is ${brokerName}'s recorded SEBI registration number?`,
@@ -95,6 +132,18 @@ export default async function BrokerDetailPage({
       name: "SEBI Registration Number",
       value: broker.sebiRegNo,
     },
+    ...(broker.address
+      ? {
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: broker.address,
+            ...(city ? { addressLocality: city } : {}),
+            ...(broker.state ? { addressRegion: broker.state } : {}),
+            ...(postalCode ? { postalCode } : {}),
+            addressCountry: "IN",
+          },
+        }
+      : {}),
   };
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -141,10 +190,13 @@ export default async function BrokerDetailPage({
         </div>
 
         <p className="text-gray-700 leading-relaxed text-lg">
-          NiveshCheck records this entry against SEBI registration number{" "}
-          <span className="font-semibold text-gray-900">{broker.sebiRegNo}</span>. The
-          record was reviewed on {registrationReviewedAt}; confirm the current details
-          directly with SEBI.
+          {legalName} holds SEBI stock-broker registration{" "}
+          <span className="font-semibold text-gray-900">{broker.sebiRegNo}</span>{" "}
+          as per SEBI&apos;s list dated {registrationReviewedAt}.
+        </p>
+        <p className="mt-4 text-gray-600 leading-relaxed">
+          Registration details can change after the source date. Confirm the current record
+          directly with SEBI before relying on it.
         </p>
       </div>
 
@@ -195,15 +247,17 @@ export default async function BrokerDetailPage({
             <div>
               <dt className="text-gray-500 mb-1">City</dt>
               <dd className="font-semibold">
-                {cityIsIndexable ? (
+                {cityIsIndexable && city ? (
                   <Link
-                    href={`/city/${getCitySlug(broker.city)}`}
+                    href={`/city/${citySlug(city)}`}
                     className="text-blue-600 hover:underline"
                   >
-                    View recorded broker listings in {broker.city}
+                    View recorded broker listings in {city}
                   </Link>
                 ) : (
-                  <span className="text-gray-900">{broker.city}, {broker.state}</span>
+                  <span className="text-gray-900">
+                    {[city, broker.state].filter(Boolean).join(", ") || "Not recorded in the source"}
+                  </span>
                 )}
               </dd>
             </div>
@@ -244,9 +298,9 @@ export default async function BrokerDetailPage({
           >
             How to verify a broker&apos;s SEBI record
           </Link>
-          {cityIsIndexable && (
-            <Link href={`/city/${getCitySlug(broker.city)}`} className="text-blue-700 hover:underline">
-              Recorded broker listings in {broker.city}
+          {cityIsIndexable && city && (
+            <Link href={`/city/${citySlug(city)}`} className="text-blue-700 hover:underline">
+              Recorded broker listings in {city}
             </Link>
           )}
           <Link href="/brokers" className="text-blue-700 hover:underline">

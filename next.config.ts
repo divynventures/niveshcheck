@@ -1,7 +1,19 @@
 import type { NextConfig } from "next";
+import { redirectedCitySlugs } from "./src/lib/cities";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    return [
+      // Duplicate city labels collapse onto one canonical city page.
+      // Next emits 308 (permanent) rather than 301; Google treats both as a
+      // permanent redirect and consolidates signals identically.
+      ...redirectedCitySlugs().map(({ from, to }) => ({
+        source: `/city/${from}`,
+        destination: `/city/${to}`,
+        permanent: true,
+      })),
+    ];
+  },
 };
 
 export default nextConfig;
