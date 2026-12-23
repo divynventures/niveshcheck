@@ -28,3 +28,29 @@ The workbook is an equity-segment snapshot. It is authoritative for the listed l
 - **Local-directory coverage:** all 350 registration numbers matched the snapshot
 
 This later equity-segment snapshot is the source for the directory's 21 August 2026 review date. It is used for the recorded legal name, trade name, address, and equity-exchange memberships. Clearing-corporation entries appearing in the workbook are not shown as equity-exchange memberships on NiveshCheck.
+
+## `sebi-equity-brokers-2026-12-22.html`
+
+- **Source:** SEBI, “Registered Stock Brokers in equity segment”, the list view at
+  `https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=30`,
+  which states “Registered intermediaries as on date Dec 22, 2026”
+- **Retrieved:** 23 December 2026
+- **SHA-256:** `ab91b29b75179e3bc8bf427af12670da3d4b56d1f9d63a37b41a7267755bfd46`
+- **Rows:** 5,029 broker/exchange rows — 2,739 registration numbers (1,476 INZ, 1,263 INB)
+
+### Why this one is HTML and not `.xls`
+
+SEBI no longer offers an Excel export for this list; the page has no download
+control, and no export parameter produces one. The list is served only by its
+own AJAX view, `POST /sebiweb/ajax/other/getintmfpiinfo.jsp`, 25 records a page.
+This file is the concatenated response of all 202 pages, retrieved in order and
+saved unchanged. Every row number from 1 to 5,029 is present exactly once, with
+no gaps and no overlapping pages.
+
+The HTML view carries fewer columns than the earlier workbooks. It gives name,
+trade name, registration number, e-mail, telephone, fax, address, validity and
+exchange name — but no contact person and no correspondence address. None of
+the missing columns is used by the directory.
+
+`scripts/import-sebi-brokers.py` reads either format and is the only thing that
+parses these files.

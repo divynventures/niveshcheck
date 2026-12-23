@@ -34,6 +34,15 @@ const forceTitleCase = new Set([
 ]);
 
 /** Lower-cased when they appear anywhere but the first word. */
+/**
+ * Brands whose own spelling has an internal capital. SEBI stores names in
+ * upper case, so the capital cannot be recovered from the source; without an
+ * entry here "INCRED" title-cases to "Incred".
+ */
+const brandSpellings = new Map<string, string>([
+  ["INCRED", "InCred"],
+]);
+
 const lowerCaseConnectors = new Set(["and", "or", "of", "the", "for", "to", "in"]);
 
 /** Abbreviations whose trailing period is part of the abbreviation. */
@@ -63,6 +72,10 @@ function formatWord(word: string, isFirstWord: boolean): string {
   const bare = letters.toUpperCase();
 
   if (initialsPattern.test(word)) return word;
+
+  const brand = brandSpellings.get(bare);
+  if (brand) return word.replace(/[A-Za-z]+/, brand);
+
   if (keepUpper.has(bare)) return word.toUpperCase();
 
   if (forceTitleCase.has(bare)) {

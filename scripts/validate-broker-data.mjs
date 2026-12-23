@@ -9,6 +9,17 @@ const seenSlugs = new Set();
 const registrationNumberPattern = /^INZ\d{9}$/;
 // A broker slugged "page" would be shadowed by the /brokers/page/[n] route.
 const reservedSlugs = new Set(["page"]);
+
+// A slug that redirects elsewhere must not also be a live slug, or the
+// redirect in next.config.ts would shadow a real page. Read from the module
+// that defines them so the two cannot drift apart.
+const redirectSource = readFileSync(
+  new URL("../src/lib/broker-redirects.ts", import.meta.url),
+  "utf8"
+);
+const redirectedSlugs = new Set(
+  [...redirectSource.matchAll(/^\s*from: "([^"]+)",$/gm)].map(([, slug]) => slug)
+);
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 function requireText(broker, field) {
@@ -50,6 +61,12 @@ for (const broker of brokers) {
   if (reservedSlugs.has(broker.slug)) {
     errors.push(
       `${broker.id}: slug "${broker.slug}" is reserved by the pagination route and would be unreachable`
+    );
+  }
+
+  if (redirectedSlugs.has(broker.slug)) {
+    errors.push(
+      `${broker.id}: slug "${broker.slug}" is redirected in broker-redirects.ts, so this page would never be reached`
     );
   }
 

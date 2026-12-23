@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { redirectedCitySlugs } from "./src/lib/cities";
+import { brokerSlugRedirects } from "./src/lib/broker-redirects";
 
 const nextConfig: NextConfig = {
   async redirects() {
@@ -10,6 +11,13 @@ const nextConfig: NextConfig = {
       ...redirectedCitySlugs().map(({ from, to }) => ({
         source: `/city/${from}`,
         destination: `/city/${to}`,
+        permanent: true,
+      })),
+      // A corrected display name changes the slug; the old path still has to
+      // resolve for anything already indexed.
+      ...brokerSlugRedirects.map(({ from, to }) => ({
+        source: `/brokers/${from}`,
+        destination: `/brokers/${to}`,
         permanent: true,
       })),
     ];
