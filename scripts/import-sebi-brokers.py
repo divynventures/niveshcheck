@@ -42,6 +42,11 @@ import json
 import random
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,11 +54,35 @@ SOURCE_DIR = ROOT / "src" / "data" / "sources"
 LIVE_DATA = ROOT / "src" / "data" / "brokers.json"
 STAGING_FILE = ROOT / "src" / "data" / "brokers-staging.json"
 VOCABULARY_FILE = Path(__file__).resolve().parent / "data" / "locality-city-map.json"
+REDIRECTS_FILE = ROOT / "src" / "lib" / "broker-redirects.ts"
 
 # Sample size for the spot-check of locality-derived cities, and a fixed seed
 # so the dry run stays reproducible.
 LOCALITY_SAMPLE_SIZE = 30
 LOCALITY_SAMPLE_SEED = 20261223
+
+# How many live records may leave SEBI's list in one run before the result is
+# treated as suspect. A handful of surrenders a quarter is ordinary; a sudden
+# cliff is far more likely to be a bad fetch or a changed page than thirty
+# brokers deregistering at once, and acting on it would wreck the directory.
+MAX_LIVE_DROPOFF = 5
+
+# SEBI serves this list only through its own pagination, 25 records a page.
+SEBI_LIST_URL = (
+    "https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=30"
+)
+SEBI_AJAX_URL = "https://www.sebi.gov.in/sebiweb/ajax/other/getintmfpiinfo.jsp"
+SEBI_PAGE_SIZE = 25
+
+# Identifies the client and where to complain, with no personal detail in it.
+USER_AGENT = "niveshcheck-data-sync/1.0 (+https://www.niveshcheck.in)"
+
+# One request every POLITE_DELAY seconds, and a few patient retries. SEBI is a
+# public regulator's site serving a file we fetch once a week; there is no
+# reason to lean on it.
+POLITE_DELAY = 1.5
+FETCH_ATTEMPTS = 4
+BACKOFF_BASE = 3.0
 
 HEADER_ROW = 2
 XLS_COL = {
@@ -169,10 +198,11 @@ def derive_city(address: str, cities: dict, matchers: list) -> dict:
     if not spans:
         return blank
 
-    distinct = {city_key for _, _, _, city_key, _ in spans}
+    # Compare the cities the terms resolve to, not the terms themselves:
+    # "NEW DELHI" and "DELHI" are different vocabulary keys for one city.
+    distinct = {cities[city_key]["city"] for _, _, _, city_key, _ in spans}
     if len(distinct) > 1:
-        conflicting = sorted({cities[k]["city"] for k in distinct})
-        return {**blank, "conflict": conflicting}
+        return {**blank, "conflict": sorted(distinct)}
 
     spans.sort(key=lambda s: s[0])
     _, _, term, city_key, kind = spans[0]
@@ -279,6 +309,167 @@ def read_html_rows(path: Path) -> list[dict]:
     return rows
 
 
+COVERAGE_PATTERN = re.compile(r"(\d+) to (\d+) of (\d+) records")
+AS_ON_PATTERN = re.compile(r"as on date ([A-Z][a-z]{2} \d{1,2}, \d{4})")
+
+
+def http_post(url: str, data: dict, cookie: str | None) -> tuple[str, str | None]:
+    """One POST with the identifying User-Agent, returning body and any cookie."""
+    request = urllib.request.Request(
+        url,
+        data=urllib.parse.urlencode(data).encode(),
+        headers={
+            "User-Agent": USER_AGENT,
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": SEBI_LIST_URL,
+            **({"Cookie": cookie} if cookie else {}),
+        },
+    )
+    with urllib.request.urlopen(request, timeout=90) as response:
+        body = response.read().decode("utf-8", errors="replace")
+        set_cookie = response.headers.get("Set-Cookie")
+    return body, (set_cookie.split(";", 1)[0] if set_cookie else None)
+
+
+def with_retries(describe: str, call):
+    """Retries a request a few times, backing off, before giving up."""
+    last: Exception | None = None
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        try:
+            return call()
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            last = error
+            if attempt == FETCH_ATTEMPTS:
+                break
+            pause = BACKOFF_BASE * (2 ** (attempt - 1))
+            print(f"  {describe}: {error} — retrying in {pause:.0f}s "
+                  f"({attempt}/{FETCH_ATTEMPTS - 1})", file=sys.stderr)
+            time.sleep(pause)
+    raise SystemExit(f"{describe} failed after {FETCH_ATTEMPTS} attempts: {last}")
+
+
+def fetch_snapshot() -> Path:
+    """
+    Downloads SEBI's current list and saves it under its stated "as on" date.
+
+    SEBI offers no export for this list, so it is assembled from the pages of
+    its own view, one request at a time with a pause between them. The saved
+    file keeps every page's stated record range, which is what lets
+    verify_html_coverage audit it afterwards.
+    """
+    first_request = urllib.request.Request(SEBI_LIST_URL, headers={"User-Agent": USER_AGENT})
+
+    def open_list():
+        with urllib.request.urlopen(first_request, timeout=90) as response:
+            set_cookie = response.headers.get("Set-Cookie")
+            return response.read().decode("utf-8", errors="replace"), (
+                set_cookie.split(";", 1)[0] if set_cookie else None
+            )
+
+    landing, cookie = with_retries("opening the list page", open_list)
+
+    as_on = AS_ON_PATTERN.search(landing)
+    if not as_on:
+        raise SystemExit("cannot read SEBI's \"as on\" date from the list page")
+    stated = as_on.group(1)
+    try:
+        from datetime import datetime
+        list_date = datetime.strptime(stated, "%b %d, %Y").date().isoformat()
+    except ValueError:
+        raise SystemExit(f"cannot parse SEBI's stated date: {stated!r}")
+
+    def page_params(index: int) -> dict:
+        return {
+            "nextValue": "1", "next": "n", "intmId": "30", "contPer": "", "name": "",
+            "regNo": "", "email": "", "location": "", "exchange": "", "affiliate": "",
+            "alp": "", "language": "2", "model": "", "esgCategory": "",
+            "doDirect": str(index), "intmIds": "",
+        }
+
+    print(f"Fetching SEBI's list as on {stated} ({list_date})")
+    first_page, _ = with_retries(
+        "page 1", lambda: http_post(SEBI_AJAX_URL, page_params(0), cookie)
+    )
+    found = COVERAGE_PATTERN.search(first_page)
+    if not found:
+        raise SystemExit("the first page states no record range; the page has changed")
+    total = int(found.group(3))
+    pages = -(-total // SEBI_PAGE_SIZE)
+    print(f"  {total} records across {pages} pages, "
+          f"{POLITE_DELAY}s between requests")
+
+    bodies = [first_page]
+    for index in range(1, pages):
+        time.sleep(POLITE_DELAY)
+        body, _ = with_retries(
+            f"page {index + 1}", lambda i=index: http_post(SEBI_AJAX_URL, page_params(i), cookie)
+        )
+        bodies.append(body)
+        if (index + 1) % 25 == 0 or index + 1 == pages:
+            print(f"  {index + 1}/{pages}")
+
+    target = SOURCE_DIR / f"sebi-equity-brokers-{list_date}.html"
+    target.write_text("".join(bodies), encoding="utf-8")
+    print(f"  saved {target.relative_to(ROOT)}")
+
+    audit = verify_html_coverage(target)
+    print(f"  coverage: {audit['reason']}")
+    if not audit["ok"]:
+        raise SystemExit("refusing to keep an incomplete snapshot; delete it and retry")
+    return target
+
+
+def verify_html_coverage(path: Path) -> dict:
+    """
+    Checks that a saved list covers every row exactly once.
+
+    Each of SEBI's pages states the slice it holds, so a snapshot assembled
+    from them can be audited without trusting the fetch: the stated slices must
+    tile 1..N with no gap and no overlap. A snapshot that fails this is short
+    of records, and importing it would read missing rows as deregistrations.
+    """
+    document = path.read_text(encoding="utf-8", errors="replace")
+    # Each page prints its range twice, above and below the records, so
+    # identical ranges collapse. A page that wrongly repeated another page's
+    # records still shows up, as the range it should have held goes missing.
+    slices = sorted({
+        (int(a), int(b), int(total))
+        for a, b, total in COVERAGE_PATTERN.findall(document)
+    })
+    if not slices:
+        return {"ok": False, "reason": "no page states a record range", "total": None}
+
+    totals = {total for _, _, total in slices}
+    if len(totals) > 1:
+        return {"ok": False, "reason": f"pages disagree on the total: {sorted(totals)}",
+                "total": None}
+
+    total = totals.pop()
+    seen: dict[int, int] = {}
+    for start, end, _ in slices:
+        for row in range(start, end + 1):
+            seen[row] = seen.get(row, 0) + 1
+
+    missing = sorted(set(range(1, total + 1)) - set(seen))
+    duplicated = sorted(row for row, count in seen.items() if count > 1)
+    if missing or duplicated:
+        return {
+            "ok": False,
+            "reason": (f"{len(missing)} row(s) missing, {len(duplicated)} duplicated"),
+            "total": total, "missing": missing[:10], "duplicated": duplicated[:10],
+        }
+    return {"ok": True, "reason": "every row present exactly once", "total": total,
+            "pages": len(slices)}
+
+
+def verify_coverage(path: Path) -> dict:
+    if path.suffix.lower() == ".html":
+        return verify_html_coverage(path)
+    # A workbook is one sheet read start to finish; there is nothing to tile.
+    return {"ok": True, "reason": "workbook read whole; no pagination to verify",
+            "total": None}
+
+
 def read_rows(path: Path) -> list[dict]:
     return read_xls_rows(path) if path.suffix.lower() == ".xls" else read_html_rows(path)
 
@@ -294,6 +485,19 @@ def resolve_trade_name(trade_name: str, legal_name: str) -> str:
     if len(trade_name) >= len(legal_name):
         return trade_name
     return legal_name if legal_name.upper().startswith(trade_name.upper()) else trade_name
+
+
+def reserved_slugs() -> set[str]:
+    """
+    Slugs a new record must not take: the pagination segment, and every slug
+    that now redirects elsewhere. Taking one would put a page behind a
+    redirect, where nothing could reach it.
+    """
+    reserved = {"page"}
+    if REDIRECTS_FILE.exists():
+        source = REDIRECTS_FILE.read_text()
+        reserved.update(re.findall(r'^\s*from: "([^"]+)",$', source, re.M))
+    return reserved
 
 
 def slugify(value: str) -> str:
@@ -366,7 +570,7 @@ def finalise(records: dict, live_by_reg: dict, live_slugs: set,
              cities: dict, matchers: list) -> list[dict]:
     """Applies derivation and the publish gate; returns records sorted by regno."""
     output = []
-    taken_slugs = set(live_slugs)
+    taken_slugs = set(live_slugs) | reserved_slugs()
 
     for reg_no in sorted(records):
         record = records[reg_no]
@@ -377,6 +581,7 @@ def finalise(records: dict, live_by_reg: dict, live_slugs: set,
         pin = PIN_PATTERN.search(record["address"] or "")
         exchanges = sorted(record["exchanges"])
         live = live_by_reg.get(reg_no)
+        live_status = live.get("status") if live else None
 
         blockers = []
         if not record["address"]:
@@ -431,9 +636,12 @@ def finalise(records: dict, live_by_reg: dict, live_slugs: set,
             "sourceListDate": record["sourceListDate"],
             "publishable": publishable,
             "publishBlockers": blockers,
-            # Live records keep their published state; new records wait.
-            "is_published": bool(live),
+            # Mirrors what the site actually shows: a live record that has
+            # since gained a status has left the listings, so it is not
+            # published either. New records wait.
+            "is_published": bool(live) and not live.get("status"),
             "isNew": live is None,
+            "liveStatus": live_status,
         })
     return output
 
@@ -447,7 +655,15 @@ def comparable(value: str) -> str:
     a change every run and buries anything real, so differences are judged on
     letters and digits alone.
     """
-    return re.sub(r"[^A-Z0-9]+", " ", (value or "").upper()).strip()
+    folded = re.sub(r"[^A-Z0-9]+", " ", (value or "").upper()).strip()
+    # SEBI writes the same entity suffix either way from one list to the next,
+    # so fold the abbreviations together. Note this folds the spelling only:
+    # a record that drops PRIVATE altogether still reads as a change, because
+    # going from private limited to limited is a real change of legal form.
+    for long, short in (("LIMITED", "LTD"), ("PRIVATE", "PVT"),
+                        ("LIMITED LIABILITY PARTNERSHIP", "LLP")):
+        folded = re.sub(rf"\b{long}\b", short, folded)
+    return folded
 
 
 def change_report(records: dict, live: list[dict]) -> dict:
@@ -584,12 +800,26 @@ def main() -> None:
                         help="write the staging file; omit for a dry run")
     parser.add_argument("--source", type=Path, default=None,
                         help="snapshot to read; defaults to the newest in sources/")
+    parser.add_argument("--fetch", action="store_true",
+                        help="download SEBI's current list first and read that")
     args = parser.parse_args()
 
-    snapshot = args.source or newest_snapshot()
+    snapshot = fetch_snapshot() if args.fetch else (args.source or newest_snapshot())
     if not snapshot.exists():
         sys.exit(f"snapshot not found: {snapshot}")
     list_date = source_list_date(snapshot)
+
+    # Guard one: a snapshot missing rows would read as mass deregistration.
+    coverage = verify_coverage(snapshot)
+    print(f"Coverage check    : {coverage['reason']}")
+    if not coverage["ok"]:
+        print()
+        print("Refusing to go on: the snapshot does not cover every row exactly once.")
+        for key in ("missing", "duplicated"):
+            if coverage.get(key):
+                print(f"  {key}: {coverage[key]}")
+        print("Re-fetch the list before importing.")
+        raise SystemExit(2)
 
     cities, localities = load_vocabulary()
     matchers = build_matchers(cities, localities)
@@ -604,6 +834,16 @@ def main() -> None:
     report = change_report(records, live)
 
     print_report(snapshot, list_date, staged, tally, report)
+
+    # Guard two: a cliff of departures is far more likely to be a bad fetch
+    # than a real event, so the report still prints but nothing is written.
+    dropoff = len(report["missingFromSnapshot"])
+    if dropoff > MAX_LIVE_DROPOFF:
+        print()
+        print(f"Refusing to write: {dropoff} live records are absent from this snapshot, "
+              f"more than the {MAX_LIVE_DROPOFF} allowed in one run.")
+        print("The report above stands; check the source before applying any of it.")
+        raise SystemExit(3)
 
     if not args.write:
         print()
