@@ -8,6 +8,7 @@ import {
   resolveTradeName,
 } from "@/lib/format-broker-name";
 import { absoluteUrl, createPageMetadata } from "@/lib/metadata";
+import { formatSourceDate } from "@/lib/source";
 import { getSebiBrokerSearchUrl } from "@/lib/sebi";
 import { Broker } from "@/lib/types";
 import AnalyticsLink from "@/components/AnalyticsLink";
@@ -23,16 +24,6 @@ function hasIndexableCityPage(city: string | null) {
     brokers.filter((broker) => citySlug(broker.city) === slug).length >=
     minimumIndexableCityListings
   );
-}
-
-/** "2026-08-21" -> "21 August 2026" */
-function formatSourceDate(isoDate: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 const titleCharacterBudget = 60;
@@ -82,13 +73,24 @@ export async function generateMetadata({
     ...createPageMetadata({
       title: buildBrokerTitle(brokerName, broker.sebiRegNo),
       description:
-        `${broker.sebiRegNo}, SEBI list dated ${sourceDate}. ${legalName}` +
-        `${city ? ` has a recorded address in ${city}` : " has a recorded source address"}` +
-        `${exchanges ? ` and recorded ${exchanges} equity memberships` : ""}. ` +
-        "Check the current record with SEBI.",
+        broker.status === "not_on_sebi_list"
+          ? `${broker.sebiRegNo} no longer appears on SEBI's stock-broker list as of ` +
+            `${formatSourceDate(broker.statusAsOf ?? broker.registrationReviewedAt)}. ` +
+            `${legalName} was last recorded on the list dated ` +
+            `${formatSourceDate(broker.lastListedOn ?? broker.registrationReviewedAt)}. ` +
+            "Check the current position with SEBI."
+          : `${broker.sebiRegNo}, SEBI list dated ${sourceDate}. ${legalName}` +
+            `${city ? ` has a recorded address in ${city}` : " has a recorded source address"}` +
+            `${exchanges ? ` and recorded ${exchanges} equity memberships` : ""}. ` +
+            "Check the current record with SEBI.",
       pathname: `/brokers/${broker.slug}`,
     }),
     title: { absolute: buildBrokerTitle(brokerName, broker.sebiRegNo) },
+    // A record with no equity-exchange membership is kept for anyone
+    // searching the registration number, but is not offered to search.
+    ...(broker.status === "no_equity_exchange"
+      ? { robots: { index: false, follow: true } }
+      : {}),
   };
 }
 
@@ -107,6 +109,8 @@ export default async function BrokerDetailPage({
   const sebiSearchUrl = broker.registrationSourceUrl ?? getSebiBrokerSearchUrl(broker.sebiRegNo);
   const cityIsIndexable = hasIndexableCityPage(broker.city);
   const registrationReviewedAt = formatSourceDate(broker.registrationReviewedAt);
+  const statusAsOf = broker.statusAsOf ? formatSourceDate(broker.statusAsOf) : null;
+  const lastListedOn = broker.lastListedOn ? formatSourceDate(broker.lastListedOn) : null;
   const city = canonicalCity(broker.city);
   const postalCode = extractPostalCode(broker.address);
   const faqItems = [
@@ -129,6 +133,9 @@ export default async function BrokerDetailPage({
     "@type": "FinancialService",
     name: brokerName,
     legalName,
+    ...(broker.previousName
+      ? { alternateName: formatBrokerName(broker.previousName) }
+      : {}),
     url: absoluteUrl(`/brokers/${broker.slug}`),
     sameAs: sebiSearchUrl,
     identifier: {
@@ -190,17 +197,45 @@ export default async function BrokerDetailPage({
               {brokerName}
             </h1>
             <p className="text-gray-500">{legalName}</p>
+            {broker.previousName ? (
+              <p className="mt-1 text-sm text-gray-500">
+                Formerly known as {formatBrokerName(broker.previousName)}
+              </p>
+            ) : null}
           </div>
         </div>
 
-        <p className="text-gray-700 leading-relaxed text-lg">
-          {legalName} holds SEBI stock-broker registration{" "}
-          <span className="font-semibold text-gray-900">{broker.sebiRegNo}</span>{" "}
-          as per SEBI&apos;s list dated {registrationReviewedAt}.
-        </p>
+        {broker.status === "not_on_sebi_list" ? (
+          <p className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 font-semibold leading-relaxed">
+            This registration number no longer appears on SEBI&apos;s stock-broker list as of{" "}
+            {statusAsOf}.
+          </p>
+        ) : null}
+
+        {broker.status === "no_equity_exchange" ? (
+          <p className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900 font-semibold leading-relaxed">
+            SEBI&apos;s list of {statusAsOf} records no equity-exchange membership for this
+            registration number.
+          </p>
+        ) : null}
+
+        {broker.status === "not_on_sebi_list" ? (
+          <p className="text-gray-700 leading-relaxed text-lg">
+            {legalName} held SEBI stock-broker registration{" "}
+            <span className="font-semibold text-gray-900">{broker.sebiRegNo}</span>
+            {lastListedOn ? `, last recorded on SEBI's list dated ${lastListedOn}` : ""}.
+          </p>
+        ) : (
+          <p className="text-gray-700 leading-relaxed text-lg">
+            {legalName} holds SEBI stock-broker registration{" "}
+            <span className="font-semibold text-gray-900">{broker.sebiRegNo}</span>{" "}
+            as per SEBI&apos;s list dated {registrationReviewedAt}.
+          </p>
+        )}
         <p className="mt-4 text-gray-600 leading-relaxed">
-          Registration details can change after the source date. Confirm the current record
-          directly with SEBI before relying on it.
+          {broker.status === "not_on_sebi_list"
+            ? "A registration number can leave SEBI's list for several reasons, including surrender, transfer or an administrative change. Check the current position directly with SEBI."
+            : "Registration details can change after the source date. Confirm the current record directly with SEBI before relying on it."}
         </p>
       </div>
 

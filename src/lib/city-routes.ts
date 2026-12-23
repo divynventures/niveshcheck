@@ -1,5 +1,5 @@
 import { citySlug, minimumIndexableCityListings, redirectedCitySlugs } from "@/lib/cities";
-import { brokers, cityListing } from "@/lib/listings";
+import { cityListing, listedBrokers } from "@/lib/listings";
 
 /**
  * City slugs that may be prerendered and indexed: canonical slugs only, with
@@ -8,7 +8,7 @@ import { brokers, cityListing } from "@/lib/listings";
 export function indexableCitySlugs(): string[] {
   const redirected = new Set(redirectedCitySlugs().map((pair) => pair.from));
   const slugs = new Set(
-    brokers
+    listedBrokers
       .map((broker) => citySlug(broker.city))
       .filter((slug): slug is string => !!slug && !redirected.has(slug))
   );

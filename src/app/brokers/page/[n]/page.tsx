@@ -1,7 +1,8 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import BrokersDirectory from "@/components/listings/BrokersDirectory";
 import { createPageMetadata } from "@/lib/metadata";
-import { brokerIndex, brokers } from "@/lib/listings";
+import { brokerIndex, listedBrokers } from "@/lib/listings";
+import { sourceListDateLabel } from "@/lib/source";
 import { allPageNumbers, listingPath, parsePageSegment, totalPagesFor } from "@/lib/pagination";
 
 /** Only the page numbers below exist; anything else 404s. */
@@ -21,8 +22,8 @@ export async function generateMetadata({ params }: PageProps) {
   const totalPages = totalPagesFor(brokerIndex.length);
 
   return createPageMetadata({
-    title: `SEBI Registered Stock Brokers List: ${brokers.length} Recorded Entries – Page ${page} of ${totalPages}`,
-    description: `Page ${page} of ${totalPages} of NiveshCheck's ${brokers.length} recorded stock-broker entries from SEBI's 21 August 2026 equity-segment source.`,
+    title: `SEBI Registered Stock Brokers List: ${listedBrokers.length} Recorded Entries – Page ${page} of ${totalPages}`,
+    description: `Page ${page} of ${totalPages} of NiveshCheck's ${listedBrokers.length} recorded stock-broker entries from SEBI's ${sourceListDateLabel} equity-segment source.`,
     pathname: listingPath("/brokers", page),
   });
 }

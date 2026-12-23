@@ -10,6 +10,8 @@
 
 /** Rendered upper case: brand and institutional acronyms, and initialisms. */
 const keepUpper = new Set([
+  // DAM Capital Advisors, from the December 2026 renames.
+  "DAM",
   // Brand and institutional acronyms
   "ICICI", "HDFC", "IIFL", "SBI", "SBICAP", "SMC", "BNP", "HSBC", "ITI", "AUM", "LLP", "JM",
   "IDBI", "PNB", "UTI", "JSW", "KJMC", "DBS", "BOB", "GEPL", "LKP", "VCK", "ASE", "MSEI",

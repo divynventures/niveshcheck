@@ -5,13 +5,14 @@ import { guides } from "@/lib/guides";
 import { exchangeDirectories } from "@/lib/exchanges";
 import { siteUrl } from "@/lib/metadata";
 import { indexableCitySlugs } from "@/lib/city-routes";
-import { cityListing, exchangeListing } from "@/lib/listings";
+import { cityListing, exchangeListing, listedBrokers } from "@/lib/listings";
+import { sourceListDate } from "@/lib/source";
 import { allPageNumbers, listingPath } from "@/lib/pagination";
 
 const brokers = brokersData as Broker[];
 const baseUrl = siteUrl;
-const sourceReviewDate = new Date("2026-08-21");
-const directoryUpdateDate = new Date("2026-08-22");
+const sourceReviewDate = new Date(sourceListDate);
+const directoryUpdateDate = new Date(sourceListDate);
 
 /**
  * Every paginated URL for a listing, page 1 included as the bare path.
@@ -85,7 +86,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // Directory listing, paginated
-  const directoryPages = paginatedEntries("/brokers", brokers.length, {
+  const directoryPages = paginatedEntries("/brokers", listedBrokers.length, {
     lastModified: directoryUpdateDate,
     changeFrequency: "weekly",
     priority: 0.9,
@@ -102,12 +103,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
   );
 
   // Broker detail pages
-  const brokerPages: MetadataRoute.Sitemap = brokers.map((broker) => ({
-    url: `${baseUrl}/brokers/${broker.slug}`,
-    lastModified: sourceReviewDate,
-    changeFrequency: "monthly",
-    priority: 0.6,
-  }));
+  // Every broker page is listed, including records that have left SEBI's list:
+  // they stay indexable because the registration number is what people search
+  // for. A record carrying noindex is the one exception.
+  const brokerPages: MetadataRoute.Sitemap = brokers
+    .filter((broker) => broker.status !== "no_equity_exchange")
+    .map((broker) => ({
+      url: `${baseUrl}/brokers/${broker.slug}`,
+      lastModified: sourceReviewDate,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }));
 
   const guidePages: MetadataRoute.Sitemap = guides.map((guide) => ({
     url: `${baseUrl}/guides/${guide.slug}`,

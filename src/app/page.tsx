@@ -1,14 +1,10 @@
 import Link from "next/link";
-import brokersData from "@/data/brokers.json";
-import { Broker } from "@/lib/types";
 import BrokerCard from "@/components/BrokerCard";
 import { JsonLd } from "@/components/JsonLd";
 import { siteUrl } from "@/lib/metadata";
 import { citySlug } from "@/lib/cities";
 import { indexableCitySlugs } from "@/lib/city-routes";
-import { cityListing, cityName } from "@/lib/listings";
-
-const brokers = brokersData as Broker[];
+import { cityListing, cityName, listedBrokers } from "@/lib/listings";
 
 /**
  * Declares the site name so Google can show it above results instead of
@@ -23,11 +19,11 @@ const webSiteSchema = {
 };
 
 export default function HomePage() {
-  const topBrokers = brokers.slice(0, 6);
+  const topBrokers = listedBrokers.slice(0, 6);
   const cities = indexableCitySlugs()
     .map((slug) => ({ slug, name: cityName(slug, cityListing(slug)) }))
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
-  const mumbaiBrokerCount = brokers.filter(
+  const mumbaiBrokerCount = listedBrokers.filter(
     (broker) => citySlug(broker.city) === "mumbai"
   ).length;
 
@@ -69,7 +65,7 @@ export default function HomePage() {
             href="/brokers"
             className="bg-white border border-gray-200 rounded-2xl p-6 hover:border-blue-400 hover:shadow-md transition text-center"
           >
-            <div className="text-2xl font-bold text-blue-600 mb-1">{brokers.length}+</div>
+            <div className="text-2xl font-bold text-blue-600 mb-1">{listedBrokers.length}+</div>
             <div className="font-semibold text-gray-900">All Brokers</div>
             <div className="text-sm text-gray-500 mt-1">Complete directory</div>
           </Link>

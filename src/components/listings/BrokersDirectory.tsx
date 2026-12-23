@@ -6,7 +6,8 @@ import BrokerSearch from "@/components/BrokerSearch";
 import BrokerCard from "@/components/BrokerCard";
 import Pagination from "@/components/Pagination";
 import { exchangeDirectories } from "@/lib/exchanges";
-import { brokerIndex, brokers } from "@/lib/listings";
+import { brokerIndex, listedBrokers } from "@/lib/listings";
+import { sourceListDateLabel } from "@/lib/source";
 import { brokersPerPage, paginate } from "@/lib/pagination";
 
 /**
@@ -34,14 +35,14 @@ export default function BrokersDirectory({ page }: { page: number }) {
           SEBI Registered Stock Brokers List in India
         </h1>
         <p className="text-gray-600 leading-relaxed">
-          Search {brokers.length} recorded stock-broker entries by name, city, or SEBI registration number. This is an independent reference directory, not a verification or recommendation service.
+          Search {listedBrokers.length} recorded stock-broker entries by name, city, or SEBI registration number. This is an independent reference directory, not a verification or recommendation service.
         </p>
       </div>
 
       <section className="bg-blue-50 border border-blue-100 rounded-2xl p-6 mb-10 max-w-4xl">
         <h2 className="text-xl font-semibold text-gray-900 mb-3">Check the current official record before deciding</h2>
         <p className="text-gray-700 leading-relaxed mb-4">
-          NiveshCheck&apos;s entries are based on published SEBI equity-segment material dated 21 August 2026. Registration details can change. Compare the broker&apos;s name and registration number with the current official SEBI directory before opening an account or relying on a listing.
+          NiveshCheck&apos;s entries are based on published SEBI equity-segment material dated {sourceListDateLabel}. Registration details can change. Compare the broker&apos;s name and registration number with the current official SEBI directory before opening an account or relying on a listing.
         </p>
         <p className="text-sm text-gray-600 leading-relaxed mb-4">
           The directory records names, registration numbers, source addresses, and recorded equity
@@ -68,8 +69,8 @@ export default function BrokersDirectory({ page }: { page: number }) {
       <section className="bg-white border border-gray-200 rounded-2xl p-6 mb-10 max-w-4xl">
         <h2 className="text-xl font-semibold text-gray-900 mb-3">Directory data update</h2>
         <p className="text-gray-700 leading-relaxed">
-          The directory currently contains {brokers.length} unique registration-number records reconciled
-          against SEBI&apos;s published equity-segment source dated 21 August 2026. The source is a snapshot,
+          The directory currently contains {listedBrokers.length} unique registration-number records reconciled
+          against SEBI&apos;s published equity-segment source dated {sourceListDateLabel}. The source is a snapshot,
           so a listing may change after that date. <Link href="/methodology" className="text-blue-700 hover:underline font-medium">Read the source scope, review method, and limitations</Link>.
         </p>
       </section>
@@ -79,7 +80,7 @@ export default function BrokersDirectory({ page }: { page: number }) {
           Browse by recorded equity exchange
         </h2>
         <p className="text-sm text-gray-600 leading-relaxed mb-4">
-          These pages group records that include the named exchange in SEBI&apos;s 21 August 2026
+          These pages group records that include the named exchange in SEBI&apos;s {sourceListDateLabel}
           equity-segment source. They do not establish a broker&apos;s current status, services, or
           membership in another market segment.
         </p>

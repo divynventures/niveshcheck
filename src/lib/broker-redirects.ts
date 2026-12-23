@@ -14,6 +14,26 @@ export const brokerSlugRedirects: BrokerSlugRedirect[] = [
     from: "incred-capital-wealth-portfolio-managers-private-l",
     to: "incred-capital-wealth-portfolio-managers-private-limited",
   },
+
+  // Renamed on SEBI's 22 December 2026 list. These four are changes of
+  // identity rather than wording, so the slug follows the new name and the
+  // page still says what the broker was called before.
+  {
+    from: "idfc-securities-limited",
+    to: "dam-capital-advisors-limited",
+  },
+  {
+    from: "moneywise-finvest-limited",
+    to: "stoxkart-fintech-limited",
+  },
+  {
+    from: "iss-enterprise-limited",
+    to: "daily-gong-financial-services-limited",
+  },
+  {
+    from: "fortune-fiscal-ltd",
+    to: "pramesh-fortune-fiscal-limited",
+  },
 ];
 
 export const redirectedBrokerSlugs = new Set(brokerSlugRedirects.map(({ from }) => from));

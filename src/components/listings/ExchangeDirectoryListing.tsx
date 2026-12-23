@@ -6,8 +6,9 @@ import { absoluteUrl } from "@/lib/metadata";
 import { ExchangeDirectory } from "@/lib/exchanges";
 import { exchangeListing } from "@/lib/listings";
 import { brokersPerPage, listingPath, paginate } from "@/lib/pagination";
+import { sourceListDateLabel } from "@/lib/source";
 
-const sourceReviewDate = "21 August 2026";
+const sourceReviewDate = sourceListDateLabel;
 
 /**
  * The /exchange/[exchange] body, shared by the base route (page 1) and the

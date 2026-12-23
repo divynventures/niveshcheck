@@ -1,9 +1,6 @@
 import { notFound, permanentRedirect } from "next/navigation";
-import brokersData from "@/data/brokers.json";
-import { Broker } from "@/lib/types";
+import { listedBrokers as brokers } from "@/lib/listings";
 import { canonicalCitySlug, citySlug, minimumIndexableCityListings } from "@/lib/cities";
-
-const brokers = brokersData as Broker[];
 
 export async function generateStaticParams() {
   const slugs = new Set(

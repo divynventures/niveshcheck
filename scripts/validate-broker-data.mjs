@@ -21,6 +21,7 @@ const redirectedSlugs = new Set(
   [...redirectSource.matchAll(/^\s*from: "([^"]+)",$/gm)].map(([, slug]) => slug)
 );
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const brokerStatuses = new Set(["not_on_sebi_list", "no_equity_exchange"]);
 
 function requireText(broker, field) {
   if (typeof broker[field] !== "string" || broker[field].trim() === "") {
@@ -86,7 +87,36 @@ for (const broker of brokers) {
     errors.push(`${broker.id}: invalid registration source URL`);
   }
 
-  if (!Array.isArray(broker.exchanges) || broker.exchanges.length === 0) {
+  if (broker.status !== undefined) {
+    if (!brokerStatuses.has(broker.status)) {
+      errors.push(`${broker.id}: unknown status "${broker.status}"`);
+    }
+    if (!datePattern.test(broker.statusAsOf ?? "")) {
+      errors.push(`${broker.id}: status requires statusAsOf as YYYY-MM-DD`);
+    }
+  } else if (broker.statusAsOf !== undefined) {
+    errors.push(`${broker.id}: statusAsOf is set without a status`);
+  }
+
+  if (broker.status === "not_on_sebi_list" && !datePattern.test(broker.lastListedOn ?? "")) {
+    errors.push(
+      `${broker.id}: a record off SEBI's list needs lastListedOn, so the page can say when it was last seen`
+    );
+  }
+
+  if (broker.previousName !== undefined && String(broker.previousName).trim() === "") {
+    errors.push(`${broker.id}: previousName is present but empty`);
+  }
+
+  if (broker.previousName !== undefined && broker.previousName === broker.name) {
+    errors.push(`${broker.id}: previousName equals the current name, so it says nothing`);
+  }
+
+  // Every listed record needs an exchange. The one exception is a record kept
+  // precisely because SEBI now records none for it.
+  if (!Array.isArray(broker.exchanges)) {
+    errors.push(`${broker.id}: exchanges must be an array`);
+  } else if (broker.exchanges.length === 0 && broker.status !== "no_equity_exchange") {
     errors.push(`${broker.id}: at least one exchange is required`);
   }
 }
