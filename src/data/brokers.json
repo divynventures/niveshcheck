@@ -5857,7 +5857,9 @@
     "address": "1216, Maker Chambers V Nariman Point,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "inmacs-ltd",
@@ -5870,7 +5872,9 @@
     "address": "503,Chiranjiv Tower 43,Nehru Place",
     "city": "Delhi",
     "state": "Delhi",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "innovate-securities-pvt-ltd",
@@ -5883,7 +5887,9 @@
     "address": "DEVASHISH,1ST FLOOR NEAR NEST HOTEL,SARDAR PATEL NAGAR ROAD ELLISBRIDGE",
     "city": "Ahmedabad",
     "state": "Gujarat",
-    "exchanges": ["BSE"]
+    "exchanges": [
+      "BSE"
+    ]
   },
   {
     "id": "integrated-enterprises-india-private-limited",
@@ -5896,7 +5902,10 @@
     "address": "5-A,KENCES TOWERS,5TH FLOOR 1,RAMAKRISHNA STREET, T.NAGAR",
     "city": "Chennai",
     "state": "Tamil Nadu",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "intellect-stock-broking-limited",
@@ -5909,7 +5918,10 @@
     "address": "232,CHITTARANJAN AVENUE, 7TH FLOOR,GIRISH PARK,",
     "city": "Kolkata",
     "state": "West Bengal",
-    "exchanges": ["BSE", "MSEI"]
+    "exchanges": [
+      "BSE",
+      "MSEI"
+    ]
   },
   {
     "id": "interactive-brokers-india-private-limited",
@@ -5922,7 +5934,9 @@
     "address": "502/A, TIMES SQUARE,ANDHERI KURLA ROAD ANDHERI (EAST)",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE"]
+    "exchanges": [
+      "BSE"
+    ]
   },
   {
     "id": "inventure-growth-securities-limited",
@@ -5935,7 +5949,10 @@
     "address": "2nd Floor, Viraj Tower, Near Land Mark, W.E. Highway, Andheri East,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["MSEI", "NSE"]
+    "exchanges": [
+      "MSEI",
+      "NSE"
+    ]
   },
   {
     "id": "investec-capital-services-india-private-limited",
@@ -5948,7 +5965,10 @@
     "address": "PARINEE CRESCENZO, C 38 & 39, G BLOCK, 11TH FLOOR, B WING, UNIT NO. 1103 & 1104, BANDRA KURLA COMPLEX, BANDRA (EAST),",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "investeria-financial-services-private-limited",
@@ -5961,7 +5981,9 @@
     "address": "1003, Ruby Crescent Business Boulevard Ashok Chakrawarthy Road, Above Axis Bank, Kandivali East",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "investmentor-securities-limited",
@@ -5974,7 +5996,11 @@
     "address": "Solitaire Sky, 14th Floor, Ashram Road Opp. Gujarat Vidhyapith",
     "city": "Ahmedabad",
     "state": "Gujarat",
-    "exchanges": ["BSE", "MSEI", "NSE"]
+    "exchanges": [
+      "BSE",
+      "MSEI",
+      "NSE"
+    ]
   },
   {
     "id": "investsmart-stock-brokers-private-limited",
@@ -5987,7 +6013,10 @@
     "address": "307-A SHREEVARDHAN COMPLEX 4, R.N.T. MARG",
     "city": "Indore",
     "state": "Madhya Pradesh",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "invexmart-financial-services-private-limited",
@@ -6000,7 +6029,9 @@
     "address": "NO.108, RM TOWER, D-1, 3RD FLOOR, CHAMIERS ROAD, TENYNAMPET,",
     "city": "Chennai",
     "state": "Tamil Nadu",
-    "exchanges": ["BSE"]
+    "exchanges": [
+      "BSE"
+    ]
   },
   {
     "id": "isf-securities-limited",
@@ -6013,7 +6044,9 @@
     "address": "5A/4B, Ansari Road Daryaganj",
     "city": "Delhi",
     "state": "Delhi",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "ishan-stock-broking-private-limited",
@@ -6026,7 +6059,9 @@
     "address": "1121, Satyamev Eminence B/S Saptak Bungalows, Sola",
     "city": "Ahmedabad",
     "state": "Gujarat",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "isj-securities-pvt-ltd",
@@ -6039,7 +6074,9 @@
     "address": "407, 4th Floor, P. J. Towers, Dalal Street,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE"]
+    "exchanges": [
+      "BSE"
+    ]
   },
   {
     "id": "isk-equities-private-limited",
@@ -6052,7 +6089,9 @@
     "address": "5, Laxmi Society, B/h Sibaoff CG Road, Navrangpura",
     "city": "Ahmedabad",
     "state": "Gujarat",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "iss-enterprise-limited",
@@ -6065,7 +6104,11 @@
     "address": "INTERNATIONAL INFOTECH PARK, TOWER NO.7, 5 FLOOR SECTOR-30, VASHI,",
     "city": "Navi Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "MSEI", "NSE"]
+    "exchanges": [
+      "BSE",
+      "MSEI",
+      "NSE"
+    ]
   },
   {
     "id": "istaa-finserv-private-limited",
@@ -6078,7 +6121,10 @@
     "address": "12-A/4, NEW SION CO-OP HSG. SOC. LTD. OPP. S I E S COLLEGE, SION WEST",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "iti-gilts-limited",
@@ -6091,7 +6137,9 @@
     "address": "NAMAN MIDTOWN, A-WING, UNIT NO. 2103, 21ST FLOOR, SENAPATI BAPAT MARG,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE"]
+    "exchanges": [
+      "BSE"
+    ]
   },
   {
     "id": "iti-securities-broking-limited",
@@ -6104,7 +6152,10 @@
     "address": "ITI House, 36 Dr. R. K. Shirodkar Road, Parel,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "j-eklera-securities-private-limited",
@@ -6117,7 +6168,10 @@
     "address": "Shop-707 International Business Center, Piplod",
     "city": "Surat",
     "state": "Gujarat",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "j-g-a-shah-share-brokers-p-ltd",
@@ -6130,7 +6184,9 @@
     "address": "1109,  P.J.Tower, Dalal street, Fort",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["NSE"]
+    "exchanges": [
+      "NSE"
+    ]
   },
   {
     "id": "j-v-equities-private-limited",
@@ -6143,7 +6199,10 @@
     "address": "201, SOLITAIRE BUILDING, NEAR MUNICIPAL COMMISSION BUNGLOW, RAMKRISHNA NAGAR MAIN ROAD,",
     "city": "Rajkot",
     "state": "Gujarat",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "j-g-shah-financial-consultants-private-limited",
@@ -6156,7 +6215,10 @@
     "address": "4/418, P. J. Tower, Dalal Street, Fort,",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   },
   {
     "id": "jade-securities-pvt-ltd",
@@ -6169,6 +6231,9 @@
     "address": "DHANLAXMI BUILDING NO.1,3RD FLOOR T.H.KATARIA MARG,MATUNGA ( WEST)",
     "city": "Mumbai",
     "state": "Maharashtra",
-    "exchanges": ["BSE", "NSE"]
+    "exchanges": [
+      "BSE",
+      "NSE"
+    ]
   }
 ]
