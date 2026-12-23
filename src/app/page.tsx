@@ -2,19 +2,38 @@ import Link from "next/link";
 import brokersData from "@/data/brokers.json";
 import { Broker } from "@/lib/types";
 import BrokerCard from "@/components/BrokerCard";
+import { JsonLd } from "@/components/JsonLd";
+import { siteUrl } from "@/lib/metadata";
+import { citySlug } from "@/lib/cities";
+import { indexableCitySlugs } from "@/lib/city-routes";
+import { cityListing, cityName } from "@/lib/listings";
 
 const brokers = brokersData as Broker[];
-const minimumIndexableCityListings = 5;
+
+/**
+ * Declares the site name so Google can show it above results instead of
+ * deriving one from the domain.
+ */
+const webSiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "NiveshCheck",
+  alternateName: "niveshcheck.in",
+  url: siteUrl,
+};
 
 export default function HomePage() {
   const topBrokers = brokers.slice(0, 6);
-  const cities = Array.from(new Set(brokers.map((b) => b.city)))
-    .filter((city) => brokers.filter((broker) => broker.city === city).length >= minimumIndexableCityListings)
-    .sort();
-  const mumbaiBrokerCount = brokers.filter((broker) => broker.city === "Mumbai").length;
+  const cities = indexableCitySlugs()
+    .map((slug) => ({ slug, name: cityName(slug, cityListing(slug)) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
+  const mumbaiBrokerCount = brokers.filter(
+    (broker) => citySlug(broker.city) === "mumbai"
+  ).length;
 
   return (
     <div>
+      <JsonLd data={webSiteSchema} />
       {/* Hero */}
       <section className="bg-gradient-to-b from-blue-50 to-white py-16 md:py-24">
         <div className="max-w-6xl mx-auto px-4 text-center">
@@ -122,11 +141,11 @@ export default function HomePage() {
         <div className="flex flex-wrap gap-3">
           {cities.map((city) => (
             <Link
-              key={city}
-              href={`/city/${city.toLowerCase().replace(/\s+/g, "-")}`}
+              key={city.slug}
+              href={`/city/${city.slug}`}
               className="px-5 py-2.5 bg-white border border-gray-200 rounded-full text-sm font-medium text-gray-700 hover:border-blue-500 hover:text-blue-600 transition"
             >
-              {city}
+              {city.name}
             </Link>
           ))}
         </div>

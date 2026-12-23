@@ -1,5 +1,6 @@
 import { Broker } from "@/lib/types";
 import { canonicalCity } from "@/lib/cities";
+import { resolveTradeName } from "@/lib/format-broker-name";
 
 /**
  * The minimum a broker card and the client-side search need.
@@ -21,14 +22,15 @@ export type BrokerIndexEntry = {
 };
 
 export function toBrokerIndexEntry(broker: Broker): BrokerIndexEntry {
+  const tradeName = resolveTradeName(broker.tradeName, broker.name);
   const entry: BrokerIndexEntry = {
     slug: broker.slug,
-    tradeName: broker.tradeName,
+    tradeName,
     city: canonicalCity(broker.city),
     sebiRegNo: broker.sebiRegNo,
   };
 
-  if (broker.name && broker.name !== broker.tradeName) entry.name = broker.name;
+  if (broker.name && broker.name !== tradeName) entry.name = broker.name;
   if (broker.type) entry.type = broker.type;
 
   return entry;

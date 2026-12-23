@@ -106,6 +106,26 @@ export function formatBrokerName(name: string): string {
 }
 
 /**
+ * SEBI's own Trade Name column is cut off at 50 characters in some rows,
+ * leaving a value like "... PRIVATE L" while the Name column carries the
+ * whole legal name. Where the trade name is a strict prefix of the legal name
+ * and long enough to look cut off, the legal name is displayed instead.
+ *
+ * The length floor matters: plenty of records have a genuinely shorter trade
+ * name that happens to be a prefix of the legal name ("Upstox" for "Upstox
+ * Securities Private Limited"), and those must keep the short brand.
+ */
+export const truncatedTradeNameLength = 50;
+
+export function resolveTradeName(tradeName: string, legalName: string): string {
+  if (!tradeName) return legalName;
+  if (!legalName || tradeName.length < truncatedTradeNameLength) return tradeName;
+  if (tradeName.length >= legalName.length) return tradeName;
+
+  return legalName.toUpperCase().startsWith(tradeName.toUpperCase()) ? legalName : tradeName;
+}
+
+/**
  * Shortens entity suffixes for the page <title> only, where the registration
  * number competes for a tight character budget. The H1, meta description and
  * structured data keep the full legal name.

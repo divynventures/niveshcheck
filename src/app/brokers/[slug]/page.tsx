@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import brokersData from "@/data/brokers.json";
-import { abbreviateLegalSuffixes, formatBrokerName } from "@/lib/format-broker-name";
+import {
+  abbreviateLegalSuffixes,
+  formatBrokerName,
+  resolveTradeName,
+} from "@/lib/format-broker-name";
 import { absoluteUrl, createPageMetadata } from "@/lib/metadata";
 import { getSebiBrokerSearchUrl } from "@/lib/sebi";
 import { Broker } from "@/lib/types";
@@ -68,7 +72,7 @@ export async function generateMetadata({
 
   if (!broker) return { title: "Broker Not Found" };
 
-  const brokerName = formatBrokerName(broker.tradeName);
+  const brokerName = formatBrokerName(resolveTradeName(broker.tradeName, broker.name));
   const legalName = formatBrokerName(broker.name);
   const sourceDate = formatSourceDate(broker.registrationReviewedAt);
   const city = canonicalCity(broker.city);
@@ -98,7 +102,7 @@ export default async function BrokerDetailPage({
 
   if (!broker) notFound();
 
-  const brokerName = formatBrokerName(broker.tradeName);
+  const brokerName = formatBrokerName(resolveTradeName(broker.tradeName, broker.name));
   const legalName = formatBrokerName(broker.name);
   const sebiSearchUrl = broker.registrationSourceUrl ?? getSebiBrokerSearchUrl(broker.sebiRegNo);
   const cityIsIndexable = hasIndexableCityPage(broker.city);
