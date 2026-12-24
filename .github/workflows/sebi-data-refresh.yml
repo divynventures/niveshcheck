@@ -33,6 +33,13 @@ concurrency:
   group: sebi-data-refresh
   cancel-in-progress: false
 
+env:
+  # record-snapshot.py imports the importer to read a snapshot exactly as it
+  # does, and Python would leave scripts/__pycache__ behind. The step that
+  # checks only data/ and the snapshot moved rightly refused that, so the
+  # bytecode is simply not written.
+  PYTHONDONTWRITEBYTECODE: "1"
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
