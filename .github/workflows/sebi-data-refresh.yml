@@ -190,8 +190,16 @@ jobs:
           git commit --allow-empty -m "$TITLE"
           git push --force origin data/sebi-refresh-test
 
-          gh pr create --base main --head data/sebi-refresh-test \
-            --title "$TITLE" --body-file /tmp/pr-body.md
+          # Updated rather than created if one is already open, so running the
+          # test twice does not fail on the second go.
+          existing=$(gh pr list --head data/sebi-refresh-test --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$TITLE" --body-file /tmp/pr-body.md
+          else
+            gh pr create --base main --head data/sebi-refresh-test \
+              --title "$TITLE" --body-file /tmp/pr-body.md
+          fi
 
       - name: Open or update the pull request
         if: steps.changes.outputs.changed == 'true'
