@@ -51,12 +51,13 @@ export default function ExchangeDirectoryListing({
         </h1>
         <div className="space-y-4 text-gray-600 leading-relaxed">
           <p>
-            This page lists {total} NiveshCheck records with a {exchange.code} entry in
-            SEBI&apos;s equity-segment source, reviewed on {sourceReviewDate}.
+            This page lists {total} NiveshCheck records with a {exchange.code}{" "}
+            entry in SEBI&apos;s equity-segment source, reviewed on {sourceReviewDate}.
           </p>
           <p>
-            {exchange.name} is the exchange name represented by this source entry. It does not establish
-            a broker&apos;s current status, services, eligibility, or membership in another market segment.
+            {exchange.name}{" "}
+            is the exchange name represented by this source entry. It does not establish a broker&apos;s
+            current status, services, eligibility, or membership in another market segment.
             Check the latest official record directly with SEBI before relying on a listing.
           </p>
         </div>
