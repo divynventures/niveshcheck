@@ -63,8 +63,21 @@ jobs:
 
       - name: Fetch SEBI's current list and rebuild the staging table
         run: |
+          # A forced test run reads the newest snapshot already in the
+          # repository rather than fetching. The point of force_pr is to
+          # exercise the pull-request step, which does not need a fresh list,
+          # and crawling 202 pages to prove a thing about git would be rude:
+          # five crawls in one morning was enough for SEBI to start timing out
+          # our TLS handshakes from page 59 on.
+          if [ "${{ inputs.force_pr }}" = "true" ]; then
+            echo "force_pr is set: reading the newest snapshot in the repository, not fetching."
+            mode="--write"
+          else
+            mode="--fetch --write"
+          fi
+
           set +e
-          python3 scripts/import-sebi-brokers.py --fetch --write
+          python3 scripts/import-sebi-brokers.py $mode
           code=$?
           set -e
           case "$code" in
