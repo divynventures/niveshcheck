@@ -53,6 +53,16 @@ trade name, registration number, e-mail, telephone, fax, address, validity and
 exchange name — but no contact person and no correspondence address. None of
 the missing columns is used by the directory.
 
+Nor could they be. The workbooks print both headings, but Contact Person,
+Correspondence Address and the City, State, Pincode and Country columns are
+empty in every one of the 4,989 rows of the August 2026 workbook and every one
+of the 4,971 rows of the July 2026 workbook. The HTML view therefore loses no
+data at all against the workbooks: every field either format supplies for an
+equity-segment registration is name, trade name, registration number, e-mail,
+telephone, fax, address, validity and exchange name. Nothing in the directory
+needs a workbook as a fallback for a field the list view omits, because there
+is no such field.
+
 `scripts/import-sebi-brokers.py` reads either format and is the only thing that
 parses these files.
 

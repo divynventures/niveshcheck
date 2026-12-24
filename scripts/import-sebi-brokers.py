@@ -58,6 +58,10 @@ LIVE_DATA = ROOT / "src" / "data" / "brokers.json"
 STAGING_FILE = ROOT / "data" / "brokers-staging.json"
 VOCABULARY_FILE = Path(__file__).resolve().parent / "data" / "locality-city-map.json"
 REDIRECTS_FILE = ROOT / "src" / "lib" / "broker-redirects.ts"
+# The record trail the broker pages render. Unlike the staging table this is
+# application data: it is derived from the snapshots alone, holds no editorial
+# judgement, and says only what each snapshot said and when.
+HISTORY_FILE = ROOT / "src" / "data" / "broker-history.json"
 
 # Sample size for the spot-check of locality-derived cities, and a fixed seed
 # so the dry run stays reproducible.
@@ -262,12 +266,17 @@ def write_gzip(path: Path, data: bytes) -> None:
         handle.write(data)
 
 
-def newest_snapshot() -> Path:
-    snapshots = sorted(
+def snapshot_series() -> list[Path]:
+    """Every snapshot in sources/, oldest list date first."""
+    return sorted(
         (p for p in SOURCE_DIR.glob("sebi-equity-brokers-*")
          if snapshot_format(p) in {".xls", ".html"}),
         key=lambda p: (source_list_date(p), p.name),
     )
+
+
+def newest_snapshot() -> Path:
+    snapshots = snapshot_series()
     if not snapshots:
         sys.exit(f"no snapshot found in {SOURCE_DIR}")
     return snapshots[-1]
@@ -523,6 +532,222 @@ def verify_coverage(path: Path) -> dict:
 
 def read_rows(path: Path) -> list[dict]:
     return read_xls_rows(path) if snapshot_format(path) == ".xls" else read_html_rows(path)
+
+
+# -------------------------------------------------------------------- history
+
+MONTH_NAMES = {
+    "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
+    "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
+}
+SOURCE_DATE_PATTERN = re.compile(r"^([A-Z][a-z]{2}) (\d{1,2}), (\d{4})$")
+
+# Fields whose value and source date the trail carries forward, because the
+# page prints them and a reader is entitled to know which list they came from.
+HISTORY_SOURCE_FIELDS = ("email", "phone", "validFrom", "validTo")
+
+
+def iso_date(value: str) -> str | None:
+    """SEBI writes dates as "Mar 11, 2016"; the trail stores 2016-03-11."""
+    match = SOURCE_DATE_PATTERN.match((value or "").strip())
+    if not match:
+        return None
+    month = MONTH_NAMES.get(match.group(1))
+    if not month:
+        return None
+    return f"{int(match.group(3)):04d}-{month:02d}-{int(match.group(2)):02d}"
+
+
+def validity_end(value: str) -> str | None:
+    """A validity end date, or None where the list says the registration runs on."""
+    cleaned = (value or "").strip()
+    return None if cleaned.lower() in {"", "perpetual"} else cleaned
+
+
+def snapshot_records(path: Path) -> dict[str, dict]:
+    """
+    One snapshot reduced to the fields the trail compares, by registration
+    number. Reads the snapshot through the same parser the staging table uses,
+    so the two can never disagree about what a snapshot said.
+    """
+    records, _ = aggregate(read_rows(path), source_list_date(path))
+    reduced = {}
+    for reg_no, record in records.items():
+        reduced[reg_no] = {
+            "legalName": record["legalName"],
+            "address": record["address"],
+            "email": record["email"] or None,
+            "phone": record["phone"] or None,
+            "validFrom": iso_date(record["validityFrom"]),
+            # Every record in every list so far reads "Perpetual", so storing
+            # it would add a constant column to 1,500 records and say nothing.
+            # A real end date, which would matter, is kept.
+            "validTo": validity_end(record["validityTo"]),
+            "exchanges": sorted(record["exchanges"]),
+        }
+    return reduced
+
+
+def changes_between(before: dict | None, after: dict | None, list_date: str) -> list[dict]:
+    """
+    What one snapshot says that the one before it did not, for a single
+    registration number.
+
+    Differences in spacing, casing or the spelling of an entity suffix are not
+    events: the comparison is the same normalisation the change report uses, so
+    the trail records only what a reader would call a change.
+    """
+    if after is None:
+        # Absent from this snapshot. Why is not knowable from the list, so the
+        # event says only that the number was not found on it.
+        return [] if before is None else [{"on": list_date, "type": "absent_from_list"}]
+    if before is None:
+        return []
+
+    events: list[dict] = []
+    if comparable(before["legalName"]) != comparable(after["legalName"]):
+        events.append({
+            "on": list_date, "type": "name_changed",
+            "from": before["legalName"], "to": after["legalName"],
+        })
+    if (before["address"] or "") and (after["address"] or "") and \
+            comparable(before["address"]) != comparable(after["address"]):
+        events.append({"on": list_date, "type": "address_changed"})
+    for exchange in sorted(set(after["exchanges"]) - set(before["exchanges"])):
+        events.append({"on": list_date, "type": "exchange_added", "exchange": exchange})
+    for exchange in sorted(set(before["exchanges"]) - set(after["exchanges"])):
+        events.append({"on": list_date, "type": "exchange_removed", "exchange": exchange})
+    return events
+
+
+def blank_entry(list_date: str) -> dict:
+    return {"firstRecordedOn": list_date, "lastSeenOn": list_date,
+            "source": {}, "events": []}
+
+
+def apply_snapshot(records: dict[str, dict], previous: dict[str, dict] | None,
+                   current: dict[str, dict], list_date: str) -> None:
+    """Folds one snapshot into the trail, in place."""
+    for reg_no in sorted(set(current) | set(previous or {})):
+        before = (previous or {}).get(reg_no)
+        after = current.get(reg_no)
+        entry = records.get(reg_no)
+
+        if after is not None and entry is None:
+            entry = records[reg_no] = blank_entry(list_date)
+        if entry is None:
+            continue
+
+        if after is not None:
+            if entry["lastSeenOn"] < list_date and any(
+                event["type"] == "absent_from_list" for event in entry["events"]
+            ):
+                entry["events"].append({"on": list_date, "type": "returned_to_list"})
+            entry["lastSeenOn"] = list_date
+            # A field's value is the newest one the lists carry, and it keeps
+            # the date of the list that carried it: SEBI drops a contact field
+            # from a record now and then, and the last recorded value is more
+            # use than a blank as long as the page says when it was recorded.
+            for field in HISTORY_SOURCE_FIELDS:
+                if after[field]:
+                    entry["source"][field] = {"value": after[field], "asOf": list_date}
+
+        entry["events"].extend(changes_between(before, after, list_date))
+
+
+def build_history(snapshots: list[Path]) -> dict:
+    """The whole trail, rebuilt from every snapshot on disk."""
+    records: dict[str, dict] = {}
+    previous: dict[str, dict] | None = None
+    dates: list[str] = []
+
+    for snapshot in snapshots:
+        list_date = source_list_date(snapshot)
+        print(f"  reading {snapshot.name}")
+        current = snapshot_records(snapshot)
+        apply_snapshot(records, previous, current, list_date)
+        previous = current
+        dates.append(list_date)
+
+    return history_payload(records, dates)
+
+
+def history_payload(records: dict, dates: list[str]) -> dict:
+    return {
+        "generatedBy": "scripts/import-sebi-brokers.py",
+        # Every list the trail has been folded through, oldest first. A record
+        # absent from one of these was looked for and not found, which is why
+        # "last checked" is a property of the trail and not of a record.
+        "snapshots": dates,
+        "lastCheckedOn": dates[-1] if dates else None,
+        "recordCount": len(records),
+        "records": {
+            reg_no: {
+                "firstRecordedOn": entry["firstRecordedOn"],
+                "lastSeenOn": entry["lastSeenOn"],
+                "source": {
+                    field: entry["source"][field]
+                    for field in HISTORY_SOURCE_FIELDS if field in entry["source"]
+                },
+                "events": entry["events"],
+            }
+            for reg_no, entry in sorted(records.items())
+        },
+    }
+
+
+def extend_history(snapshot: Path) -> dict:
+    """
+    Folds one newly imported snapshot onto the stored trail.
+
+    Only this snapshot and the one before it are read, so a weekly run costs
+    two parses however many snapshots have accumulated. Re-running against a
+    list already in the trail changes nothing, which is what lets the scheduled
+    job run twice on the same day without inventing events.
+    """
+    list_date = source_list_date(snapshot)
+    if not HISTORY_FILE.exists():
+        print("  no stored trail yet; rebuilding from every snapshot")
+        return build_history(snapshot_series())
+
+    stored = json.loads(HISTORY_FILE.read_text())
+    dates = list(stored["snapshots"])
+    if list_date in dates:
+        print(f"  {list_date} is already in the trail; nothing to add")
+        return stored
+    if dates and list_date < dates[-1]:
+        sys.exit(f"refusing to fold {list_date} in behind {dates[-1]}: "
+                 "rebuild the trail instead")
+
+    series = snapshot_series()
+    position = [p.name for p in series].index(snapshot.name)
+    previous = snapshot_records(series[position - 1]) if position else None
+
+    records = {
+        reg_no: {**entry, "source": dict(entry["source"]), "events": list(entry["events"])}
+        for reg_no, entry in stored["records"].items()
+    }
+    apply_snapshot(records, previous, snapshot_records(snapshot), list_date)
+    return history_payload(records, dates + [list_date])
+
+
+def write_history(payload: dict) -> None:
+    HISTORY_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+
+
+def summarise_history(payload: dict) -> None:
+    counts: dict[str, int] = {}
+    for entry in payload["records"].values():
+        for event in entry["events"]:
+            counts[event["type"]] = counts.get(event["type"], 0) + 1
+    print(f"Record trail       : {payload['recordCount']} registrations across "
+          f"{len(payload['snapshots'])} lists "
+          f"({payload['snapshots'][0]} to {payload['snapshots'][-1]})")
+    if counts:
+        for event_type, count in sorted(counts.items(), key=lambda kv: -kv[1]):
+            print(f"  {event_type:<20} {count}")
+    else:
+        print("  no changes recorded between the lists held")
 
 
 # -------------------------------------------------------------------- naming
@@ -860,7 +1085,17 @@ def main() -> None:
                         help="snapshot to read; defaults to the newest in sources/")
     parser.add_argument("--fetch", action="store_true",
                         help="download SEBI's current list first and read that")
+    parser.add_argument("--rebuild-history", action="store_true",
+                        help="rebuild the record trail from every snapshot and exit")
     args = parser.parse_args()
+
+    if args.rebuild_history:
+        print("Rebuilding the record trail from every snapshot in sources/")
+        payload = build_history(snapshot_series())
+        summarise_history(payload)
+        write_history(payload)
+        print(f"Wrote {HISTORY_FILE.relative_to(ROOT)}")
+        return
 
     snapshot = fetch_snapshot() if args.fetch else (args.source or newest_snapshot())
     if not snapshot.exists():
@@ -942,6 +1177,15 @@ def main() -> None:
     STAGING_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
     print()
     print(f"Wrote {STAGING_FILE.relative_to(ROOT)} ({len(staged)} records)")
+
+    # The trail is appended to in the same run that accepts the snapshot, so a
+    # list can never be imported without the pages recording that it was read.
+    print()
+    print("Record trail")
+    history = extend_history(snapshot)
+    write_history(history)
+    summarise_history(history)
+    print(f"Wrote {HISTORY_FILE.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

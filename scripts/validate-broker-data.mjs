@@ -6,6 +6,9 @@ import { citySlug, redirectedCitySlugs, retiredCitySlugs } from "../src/lib/citi
 const brokers = JSON.parse(
   readFileSync(new URL("../src/data/brokers.json", import.meta.url), "utf8")
 );
+const history = JSON.parse(
+  readFileSync(new URL("../src/data/broker-history.json", import.meta.url), "utf8")
+);
 const errors = [];
 const seenRegistrationNumbers = new Set();
 const seenSlugs = new Set();
@@ -162,6 +165,23 @@ for (const slug of retiredCitySlugs) {
   }
 }
 
+// Every published record prints a record history, and the trail is keyed by
+// registration number. A published record missing from it would render a
+// history with no first-recorded line, which is why this is checked here
+// rather than left to the page.
+const untracked = brokers
+  .filter((broker) => !history.records[broker.sebiRegNo])
+  .map((broker) => `${broker.id} (${broker.sebiRegNo})`);
+
+if (untracked.length > 0) {
+  errors.push(
+    `${untracked.length} published record(s) are absent from ` +
+      `src/data/broker-history.json, so their pages would have no record ` +
+      `history: ${untracked.slice(0, 10).join(", ")}. Rebuild the trail with ` +
+      `"python3 scripts/import-sebi-brokers.py --rebuild-history".`
+  );
+}
+
 for (const { from, to } of redirectedCitySlugs()) {
   if (citiesWithListings.has(from)) {
     errors.push(
@@ -178,5 +198,6 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Broker data validation passed: ${brokers.length} unique, source-linked records.`
+  `Broker data validation passed: ${brokers.length} unique, source-linked records, ` +
+    `each in the record trail of ${history.snapshots.length} SEBI list(s).`
 );

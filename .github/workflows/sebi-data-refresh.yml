@@ -107,17 +107,20 @@ jobs:
           echo "Recording $snapshot"
           python3 scripts/record-snapshot.py "$snapshot"
 
-      - name: Refuse to touch anything but staged data and the snapshot
+      - name: Refuse to touch anything but staged data, the snapshot and the trail
         run: |
+          # The record trail is the one file inside src/ this job may write. It
+          # is derived from the snapshots alone and holds no editorial
+          # judgement, unlike src/data/brokers.json, which only a person writes.
           unexpected=$(git status --porcelain \
             | sed 's/^...//' \
-            | grep -v -E '^(data/|src/data/sources/)' || true)
+            | grep -v -E '^(data/|src/data/sources/|src/data/broker-history\.json$)' || true)
           if [ -n "$unexpected" ]; then
-            echo "::error title=Unexpected changes::This job may only change data/ and src/data/sources/. It also changed:"
+            echo "::error title=Unexpected changes::This job may only change data/, src/data/sources/ and src/data/broker-history.json. It also changed:"
             echo "$unexpected"
             exit 1
           fi
-          echo "Only staged data and the snapshot changed."
+          echo "Only staged data, the snapshot and the record trail changed."
 
       - name: Decide whether there is anything to open
         id: changes
