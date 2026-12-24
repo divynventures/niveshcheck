@@ -15,11 +15,17 @@ name: SEBI data refresh
 
 on:
   workflow_dispatch:
-  # The weekly schedule is enabled once a manual run has shown that SEBI
-  # answers a GitHub-hosted runner at all.
-  # schedule:
-  #   # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
-  #   - cron: "30 0 * * 1"
+    inputs:
+      force_pr:
+        description: >-
+          Open a throwaway TEST pull request even when SEBI's list has not
+          changed, to check that the pull-request step works without waiting
+          for SEBI to publish. Close the pull request afterwards.
+        type: boolean
+        default: false
+  schedule:
+    # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
+    - cron: "30 0 * * 1"
 
 # contents: write to push the refresh branch, pull-requests: write to open or
 # update one pull request. Nothing more. This job must never approve or merge
@@ -55,8 +61,21 @@ jobs:
 
       - name: Fetch SEBI's current list and rebuild the staging table
         run: |
+          # A forced test run reads the newest snapshot already in the
+          # repository rather than fetching. The point of force_pr is to
+          # exercise the pull-request step, which does not need a fresh list,
+          # and crawling 202 pages to prove a thing about git would be rude:
+          # five crawls in one morning was enough for SEBI to start timing out
+          # our TLS handshakes from page 59 on.
+          if [ "${{ inputs.force_pr }}" = "true" ]; then
+            echo "force_pr is set: reading the newest snapshot in the repository, not fetching."
+            mode="--write"
+          else
+            mode="--fetch --write"
+          fi
+
           set +e
-          python3 scripts/import-sebi-brokers.py --fetch --write
+          python3 scripts/import-sebi-brokers.py $mode
           code=$?
           set -e
           case "$code" in
@@ -112,7 +131,6 @@ jobs:
           fi
 
       - name: Read the list date
-        if: steps.changes.outputs.changed == 'true'
         id: source
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -134,6 +152,52 @@ jobs:
           git add data src/data/sources
           git commit -m "SEBI data refresh — ${{ steps.source.outputs.as_on }}"
           git push --force origin data/sebi-refresh
+
+      - name: Open a throwaway test pull request
+        # Only when there was nothing to open and a person asked for it from
+        # the Actions tab. A scheduled run has no inputs, so this cannot fire
+        # on a Monday.
+        if: steps.changes.outputs.changed == 'false' && inputs.force_pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: TEST — SEBI refresh (no changes) — ${{ steps.source.outputs.as_on }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Rendered before switching branches. A forced run leaves the working
+          # tree clean, so checking out main succeeds and quietly replaces the
+          # staging file this run produced with main's older one -- which once
+          # gave a pull request whose title and body named different dates.
+          {
+            echo "> **This is a test pull request and proposes no change.** It was"
+            echo "> opened by running the refresh job with \`force_pr\` set, to check"
+            echo "> that the pull-request step works without waiting for SEBI to"
+            echo "> publish a new list. Its branch holds one empty commit. Close it."
+            echo
+            echo "---"
+            echo
+            python3 scripts/render-refresh-pr.py
+          } > /tmp/pr-body.md
+
+          # Branched from main, not from whatever ref this ran on, and holding
+          # a single empty commit: the point is to prove the pull-request step
+          # works, so the pull request must propose no change to anything.
+          git fetch --depth=1 origin main
+          git checkout -B data/sebi-refresh-test FETCH_HEAD
+          git commit --allow-empty -m "$TITLE"
+          git push --force origin data/sebi-refresh-test
+
+          # Updated rather than created if one is already open, so running the
+          # test twice does not fail on the second go.
+          existing=$(gh pr list --head data/sebi-refresh-test --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$TITLE" --body-file /tmp/pr-body.md
+          else
+            gh pr create --base main --head data/sebi-refresh-test \
+              --title "$TITLE" --body-file /tmp/pr-body.md
+          fi
 
       - name: Open or update the pull request
         if: steps.changes.outputs.changed == 'true'
