@@ -21,6 +21,10 @@ on:
   #   # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
   #   - cron: "30 0 * * 1"
 
+# contents: write to push the refresh branch, pull-requests: write to open or
+# update one pull request. Nothing more. This job must never approve or merge
+# anything: a merge is a person's decision, and a workflow that could approve
+# its own pull request would make the branch protection on main decorative.
 permissions:
   contents: write
   pull-requests: write
@@ -65,6 +69,17 @@ jobs:
               exit "$code"
               ;;
           esac
+
+      - name: Record the snapshot in the sources README
+        run: |
+          # Named by the importer rather than guessed, so the entry always
+          # describes the file this run actually read.
+          snapshot="src/data/sources/$(python3 -c "
+          import json
+          print(json.load(open('data/brokers-staging.json'))['source'])
+          ")"
+          echo "Recording $snapshot"
+          python3 scripts/record-snapshot.py "$snapshot"
 
       - name: Refuse to touch anything but staged data and the snapshot
         run: |

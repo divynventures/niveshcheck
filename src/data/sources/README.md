@@ -29,13 +29,14 @@ The workbook is an equity-segment snapshot. It is authoritative for the listed l
 
 This later equity-segment snapshot is the source for the directory's 21 August 2026 review date. It is used for the recorded legal name, trade name, address, and equity-exchange memberships. Clearing-corporation entries appearing in the workbook are not shown as equity-exchange memberships on NiveshCheck.
 
-## `sebi-equity-brokers-2026-12-22.html`
+## `sebi-equity-brokers-2026-12-22.html.gz`
 
 - **Source:** SEBI, “Registered Stock Brokers in equity segment”, the list view at
   `https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=30`,
   which states “Registered intermediaries as on date Dec 22, 2026”
 - **Retrieved:** 23 December 2026
-- **SHA-256:** `ab91b29b75179e3bc8bf427af12670da3d4b56d1f9d63a37b41a7267755bfd46`
+- **SHA-256, as stored (gzipped):** `c41f1f2fe1c6a46f05091cb86cbdad7b505174c737e0c618bfcae9ba350958b0`
+- **SHA-256, uncompressed:** `ab91b29b75179e3bc8bf427af12670da3d4b56d1f9d63a37b41a7267755bfd46`
 - **Rows:** 5,029 broker/exchange rows — 2,739 registration numbers (1,476 INZ, 1,263 INB)
 
 ### Why this one is HTML and not `.xls`
@@ -54,3 +55,33 @@ the missing columns is used by the directory.
 
 `scripts/import-sebi-brokers.py` reads either format and is the only thing that
 parses these files.
+
+### Why these are stored gzipped
+
+One list is about 5.9 MB of HTML and every week's is kept, because the record
+history is built from them. Stored raw that would add roughly 300 MB a year to
+the repository to carry about 12 MB of content. Gzipped, each is about 230 kB.
+
+The importer reads `.html.gz` and `.html` alike, so nothing else needs to know.
+Compression is written with no timestamp in the gzip header, which keeps a
+snapshot's checksum a function of its contents alone; otherwise the same
+snapshot would hash differently on every run and a recorded hash would say
+nothing. Both checksums are recorded: the stored file, and the HTML inside it,
+so a file can be checked either before or after decompressing.
+
+The two 2026 `.xls` workbooks are left uncompressed. They are frozen historical
+sources rather than part of the weekly series, so they do not grow, and the
+hashes already published for them stay valid.
+
+## `sebi-equity-brokers-2026-12-23.html.gz`
+
+- **Source:** SEBI, “Registered Stock Brokers in equity segment”, the list view at
+  `https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=30`,
+  which states “Registered intermediaries as on date Dec 23, 2026”
+- **Retrieved:** 24 December 2026, by `.github/workflows/sebi-data-refresh.yml`
+- **SHA-256, as stored (gzipped):** `1749e44e103e5cce2ac981aa3de2684e254c6c6868a6c87da45f18f4e27cf4b2`
+- **SHA-256, uncompressed:** `dc36a41914bcf286ea09ff6b8096da8afb3d9e56257b8e9fdc52c5b1ac9a9220`
+- **Rows:** 5,033 broker/exchange rows — 2,739 registration numbers (1,476 INZ, 1,263 INB)
+- **Coverage:** every row present exactly once
+
+Retrieved and recorded automatically. The parsing notes under the 22 December 2026 snapshot apply to this file too.
