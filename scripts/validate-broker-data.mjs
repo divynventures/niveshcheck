@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { deriveCity } from "./lib/locality.mjs";
 import { brokerSlugRedirects } from "../src/lib/broker-redirects.ts";
 import { citySlug, redirectedCitySlugs, retiredCitySlugs } from "../src/lib/cities.ts";
+import { sourceListDate } from "../src/lib/source.ts";
 
 const brokers = JSON.parse(
   readFileSync(new URL("../src/data/brokers.json", import.meta.url), "utf8")
@@ -178,7 +179,31 @@ if (untracked.length > 0) {
     `${untracked.length} published record(s) are absent from ` +
       `src/data/broker-history.json, so their pages would have no record ` +
       `history: ${untracked.slice(0, 10).join(", ")}. Rebuild the trail with ` +
-      `"python3 scripts/import-sebi-brokers.py --rebuild-history".`
+      `"python3 scripts/import-sebi-brokers.py --rebuild-history", then publish ` +
+      `it with "node scripts/publish-broker-history.mjs".`
+  );
+}
+
+// The published trail must not run ahead of the published list. The trail in
+// data/ does run ahead — the weekly job appends to it — and
+// scripts/publish-broker-history.mjs is what cuts it back; this is the check
+// that the cut actually happened, because an event dated after the source list
+// is a change no reader can go and verify on the list the site cites.
+const future = [];
+for (const [registrationNumber, record] of Object.entries(history.records)) {
+  for (const event of record.events) {
+    if (event.on > sourceListDate) {
+      future.push(`${registrationNumber} ${event.type} on ${event.on}`);
+    }
+  }
+}
+
+if (future.length > 0) {
+  errors.push(
+    `${future.length} event(s) in src/data/broker-history.json are dated after ` +
+      `${sourceListDate}, the list src/lib/source.ts says the site is built from: ` +
+      `${future.slice(0, 10).join(", ")}. Publish the trail with ` +
+      `"node scripts/publish-broker-history.mjs" instead of copying data/broker-history.json.`
   );
 }
 

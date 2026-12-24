@@ -58,10 +58,12 @@ LIVE_DATA = ROOT / "src" / "data" / "brokers.json"
 STAGING_FILE = ROOT / "data" / "brokers-staging.json"
 VOCABULARY_FILE = Path(__file__).resolve().parent / "data" / "locality-city-map.json"
 REDIRECTS_FILE = ROOT / "src" / "lib" / "broker-redirects.ts"
-# The record trail the broker pages render. Unlike the staging table this is
-# application data: it is derived from the snapshots alone, holds no editorial
-# judgement, and says only what each snapshot said and when.
-HISTORY_FILE = ROOT / "src" / "data" / "broker-history.json"
+# The full record trail: what every snapshot said about every registration
+# number, and when. Deliberately outside src/ alongside the staging table,
+# because it runs ahead of the published list — it covers snapshots that no
+# one has reviewed yet. scripts/publish-broker-history.mjs copies the reviewed
+# part of it into src/data/broker-history.json, which is what the pages read.
+HISTORY_FILE = ROOT / "data" / "broker-history.json"
 
 # Sample size for the spot-check of locality-derived cities, and a fixed seed
 # so the dry run stays reproducible.
@@ -639,9 +641,17 @@ def apply_snapshot(records: dict[str, dict], previous: dict[str, dict] | None,
             continue
 
         if after is not None:
-            if entry["lastSeenOn"] < list_date and any(
-                event["type"] == "absent_from_list" for event in entry["events"]
-            ):
+            # Only the first list after an absence records the return. Asking
+            # whether the number has ever been absent would record one on every
+            # list thereafter, because that stays true forever; what matters is
+            # whether it is absent now, which is what the latest of the two
+            # presence events says.
+            latest_presence = next(
+                (event["type"] for event in reversed(entry["events"])
+                 if event["type"] in {"absent_from_list", "returned_to_list"}),
+                None,
+            )
+            if entry["lastSeenOn"] < list_date and latest_presence == "absent_from_list":
                 entry["events"].append({"on": list_date, "type": "returned_to_list"})
             entry["lastSeenOn"] = list_date
             # A field's value is the newest one the lists carry, and it keeps

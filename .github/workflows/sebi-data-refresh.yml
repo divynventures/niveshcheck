@@ -1,9 +1,10 @@
 # Weekly refresh of the staged SEBI data.
 #
-# What this job may change: data/brokers-staging.json and a new snapshot under
-# src/data/sources/. Nothing else. src/data/brokers.json is the published set
-# and is changed by a person reviewing a diff, never by this job, so merging
-# its pull request changes nothing on the site.
+# What this job may change: data/brokers-staging.json, data/broker-history.json
+# and a new snapshot under src/data/sources/. Nothing else. Both files the site
+# reads — src/data/brokers.json and src/data/broker-history.json — are changed
+# by a person reviewing a diff, never by this job, so merging its pull request
+# changes nothing on the site.
 #
 # The job fails loudly rather than opening a doubtful pull request. The
 # importer exits 2 when the fetched snapshot does not cover SEBI's list exactly
@@ -107,20 +108,20 @@ jobs:
           echo "Recording $snapshot"
           python3 scripts/record-snapshot.py "$snapshot"
 
-      - name: Refuse to touch anything but staged data, the snapshot and the trail
+      - name: Refuse to touch anything but staged data and the snapshot
         run: |
-          # The record trail is the one file inside src/ this job may write. It
-          # is derived from the snapshots alone and holds no editorial
-          # judgement, unlike src/data/brokers.json, which only a person writes.
+          # Nothing inside src/ except the snapshot archive. The record trail
+          # this job appends to lives in data/ for exactly this reason: what
+          # the site reads is published by a reviewed step, never by a job.
           unexpected=$(git status --porcelain \
             | sed 's/^...//' \
-            | grep -v -E '^(data/|src/data/sources/|src/data/broker-history\.json$)' || true)
+            | grep -v -E '^(data/|src/data/sources/)' || true)
           if [ -n "$unexpected" ]; then
-            echo "::error title=Unexpected changes::This job may only change data/, src/data/sources/ and src/data/broker-history.json. It also changed:"
+            echo "::error title=Unexpected changes::This job may only change data/ and src/data/sources/. It also changed:"
             echo "$unexpected"
             exit 1
           fi
-          echo "Only staged data, the snapshot and the record trail changed."
+          echo "Only staged data and the snapshot changed."
 
       - name: Decide whether there is anything to open
         id: changes

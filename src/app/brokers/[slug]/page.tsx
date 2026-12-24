@@ -8,7 +8,7 @@ import {
   resolveTradeName,
 } from "@/lib/format-broker-name";
 import { absoluteUrl, createPageMetadata } from "@/lib/metadata";
-import { formatSourceDate } from "@/lib/source";
+import { formatSourceDate, sourceListDate } from "@/lib/source";
 import { getSebiBrokerSearchUrl } from "@/lib/sebi";
 import { Broker } from "@/lib/types";
 import AnalyticsLink from "@/components/AnalyticsLink";
@@ -201,8 +201,18 @@ export default async function BrokerDetailPage({
 
   // The trail is keyed by registration number and covers every registration in
   // the snapshots, so a record published between two imports still has one.
+  //
+  // Nothing here may name a list later than the published one. The trail in
+  // src/data/ is already cut off at it by scripts/publish-broker-history.mjs,
+  // but the page does not take that on trust: a trail copied in ahead of the
+  // published list would otherwise have the site reporting checks it has not
+  // made and changes no reader can look up on SEBI's current list.
   const history = getBrokerHistory(broker.sebiRegNo);
-  const lastChecked = lastCheckedOn ?? broker.registrationReviewedAt;
+  const lastChecked =
+    lastCheckedOn && lastCheckedOn < sourceListDate ? lastCheckedOn : sourceListDate;
+  const publishedEvents = (history?.events ?? []).filter(
+    (event) => event.on <= sourceListDate
+  );
   const email = history?.source.email;
   const phone = history?.source.phone;
   const validFrom = history?.source.validFrom;
@@ -212,8 +222,8 @@ export default async function BrokerDetailPage({
   // list we hold the number on.
   const trail: string[] = [
     `Last checked against SEBI's list dated ${formatSourceDate(lastChecked)}`,
-    ...[...(history?.events ?? [])].reverse().map(historyLine),
-    ...(history
+    ...[...publishedEvents].reverse().map(historyLine),
+    ...(history && history.firstRecordedOn <= sourceListDate
       ? [`First recorded from SEBI's list dated ${formatSourceDate(history.firstRecordedOn)}`]
       : []),
   ];
@@ -502,7 +512,10 @@ export default async function BrokerDetailPage({
                         regulator's record for checking against, not a way to
                         get in touch, and a live link would make it read as one. */}
                     <span className="break-all">{email.value}</span>
-                    {email.asOf !== lastChecked ? (
+                    {/* Older than the last list checked, never newer: a date
+                        from a list the site does not yet reflect is not a date
+                        a reader could go and check. */}
+                    {email.asOf < lastChecked ? (
                       <span className="block text-gray-500 font-normal">
                         Last recorded on the list dated {formatSourceDate(email.asOf)}
                       </span>
@@ -512,7 +525,7 @@ export default async function BrokerDetailPage({
                 {phone ? (
                   <Fact label="Telephone">
                     <span>{phone.value}</span>
-                    {phone.asOf !== lastChecked ? (
+                    {phone.asOf < lastChecked ? (
                       <span className="block text-gray-500 font-normal">
                         Last recorded on the list dated {formatSourceDate(phone.asOf)}
                       </span>

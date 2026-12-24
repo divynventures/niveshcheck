@@ -4,17 +4,21 @@ import historyData from "@/data/broker-history.json";
  * The record trail: what each SEBI list said about a registration number, and
  * when.
  *
- * Built by scripts/import-sebi-brokers.py from the snapshots in
- * src/data/sources/ and nothing else, so it carries no editorial judgement and
- * cannot disagree with the files it was read from. It is the one file inside
- * src/data/ that a script writes; src/data/brokers.json still has no writer
- * but a person.
+ * Derived from the snapshots in src/data/sources/ and nothing else, so it
+ * carries no editorial judgement and cannot disagree with the files it was
+ * read from. scripts/import-sebi-brokers.py builds the full trail into
+ * data/broker-history.json, which runs ahead of the site because the weekly
+ * job appends to it; scripts/publish-broker-history.mjs copies the part of it
+ * dated on or before sourceListDate here. So this file, like
+ * src/data/brokers.json beside it, is put there by a person reviewing a diff.
  *
  * A record's page prints two dates that are easy to confuse. "Last seen" is
- * the newest list the registration number appeared on. "Last checked" is the
- * newest list we hold, appeared on it or not — a number absent from it was
- * looked for and not found, which is a fact about the trail rather than about
- * any one record, so it is stored once.
+ * the newest published list the registration number appeared on. "Last
+ * checked" is the newest published list, appeared on it or not — a number
+ * absent from it was looked for and not found, which is a fact about the trail
+ * rather than about any one record, so it is stored once. Neither can name a
+ * list later than sourceListDate: the publish step cuts the trail there and
+ * the page holds its own dates to it as well.
  */
 
 export type BrokerHistoryEventType =
