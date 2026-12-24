@@ -48,6 +48,17 @@ export function citySlug(city: string | null | undefined): string | null {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * City slugs with no listing behind them that must not 404, because something
+ * has them indexed. They go to the full directory, which is the honest answer:
+ * we hold no record in that city.
+ *
+ * A slug belongs here only while no record resolves to it. The moment one does,
+ * the city page becomes real and the redirect would shadow it, so
+ * validate-broker-data.mjs fails if a slug here matches a generated city page.
+ */
+export const retiredCitySlugs: string[] = ["visakhapatnam"];
+
 /** Slugs that must 301 to another city page, as source/destination pairs. */
 export function redirectedCitySlugs(): { from: string; to: string }[] {
   return Object.entries(cityAliases)

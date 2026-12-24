@@ -34,6 +34,18 @@ export const brokerSlugRedirects: BrokerSlugRedirect[] = [
     from: "fortune-fiscal-ltd",
     to: "pramesh-fortune-fiscal-limited",
   },
+
+  // Paths that were never slugs of ours but are indexed as 404s. Each names a
+  // record plainly enough that the directory is the wrong answer: send the
+  // reader to the page they were asking for.
+  {
+    from: "arham-share-gift",
+    to: "arham-share",
+  },
+  {
+    from: "choice-equity",
+    to: "choice-broking",
+  },
 ];
 
 export const redirectedBrokerSlugs = new Set(brokerSlugRedirects.map(({ from }) => from));

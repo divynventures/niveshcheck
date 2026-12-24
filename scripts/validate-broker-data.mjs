@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { deriveCity } from "./lib/locality.mjs";
+import { brokerSlugRedirects } from "../src/lib/broker-redirects.ts";
+import { citySlug, redirectedCitySlugs, retiredCitySlugs } from "../src/lib/cities.ts";
 
 const brokers = JSON.parse(
   readFileSync(new URL("../src/data/brokers.json", import.meta.url), "utf8")
@@ -12,15 +14,10 @@ const registrationNumberPattern = /^INZ\d{9}$/;
 const reservedSlugs = new Set(["page"]);
 
 // A slug that redirects elsewhere must not also be a live slug, or the
-// redirect in next.config.ts would shadow a real page. Read from the module
-// that defines them so the two cannot drift apart.
-const redirectSource = readFileSync(
-  new URL("../src/lib/broker-redirects.ts", import.meta.url),
-  "utf8"
-);
-const redirectedSlugs = new Set(
-  [...redirectSource.matchAll(/^\s*from: "([^"]+)",$/gm)].map(([, slug]) => slug)
-);
+// redirect in next.config.ts would shadow a real page. Imported from the
+// modules that define them, so the two cannot drift apart. Node strips the
+// types on the way in.
+const redirectedSlugs = new Set(brokerSlugRedirects.map(({ from }) => from));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const brokerStatuses = new Set(["not_on_sebi_list", "no_equity_exchange"]);
 
@@ -134,6 +131,43 @@ for (const broker of brokers) {
     errors.push(`${broker.id}: exchanges must be an array`);
   } else if (broker.exchanges.length === 0 && broker.status !== "no_equity_exchange") {
     errors.push(`${broker.id}: at least one exchange is required`);
+  }
+}
+
+// A /city/<slug> redirect shadows the city page at that slug, because
+// redirects are matched before the filesystem routes. Such a redirect is only
+// safe while no record resolves to the slug. Publishing a wave can make one
+// resolve, at which point the redirect has to go, and this is what says so.
+//
+// The test is one listed record, not the five a city page needs to be indexed:
+// a page with fewer is still generated and still served, just noindexed, so a
+// redirect would hide it from readers as well as crawlers.
+const citiesWithListings = new Set(
+  brokers
+    .filter((broker) => !broker.status)
+    .map((broker) => citySlug(broker.city))
+    .filter((slug) => !!slug)
+);
+
+for (const slug of retiredCitySlugs) {
+  if (citiesWithListings.has(slug)) {
+    const count = brokers.filter(
+      (broker) => !broker.status && citySlug(broker.city) === slug
+    ).length;
+    errors.push(
+      `/city/${slug} redirects to /brokers in cities.ts, but ${count} record(s) now resolve ` +
+        `to that city, so the redirect would shadow a real city page. ` +
+        `Remove it from retiredCitySlugs.`
+    );
+  }
+}
+
+for (const { from, to } of redirectedCitySlugs()) {
+  if (citiesWithListings.has(from)) {
+    errors.push(
+      `/city/${from} redirects to /city/${to}, but records still resolve to "${from}", ` +
+        `so the redirect would shadow their city page`
+    );
   }
 }
 

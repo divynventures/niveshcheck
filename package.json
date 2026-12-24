@@ -1,9 +1,11 @@
 {
   "name": "sebi-brokers-directory",
   "version": "0.1.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run validate:data",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

@@ -1,4 +1,4 @@
-import { notFound, permanentRedirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { listedBrokers as brokers } from "@/lib/listings";
 import { canonicalCitySlug, citySlug, minimumIndexableCityListings } from "@/lib/cities";
 
@@ -21,6 +21,12 @@ export async function generateStaticParams() {
  * directory. The requested slug is canonicalised first, so a merged city such
  * as /best/new-delhi lands on /city/delhi in one hop instead of chaining
  * through /city/new-delhi.
+ *
+ * Nothing under /best/ returns a 404. The format is retired, so every path in
+ * it is by definition a legacy URL somebody still holds, and an unrecognised
+ * city is the ordinary case rather than an error: the directory answers it.
+ * That makes this route the catch-all, so individual retired /best/ paths need
+ * no entry in next.config.ts.
  */
 export default async function LegacyBestBrokersInCityPage({
   params,
@@ -32,8 +38,6 @@ export default async function LegacyBestBrokersInCityPage({
   const cityBrokerCount = brokers.filter(
     (broker) => citySlug(broker.city) === canonicalSlug
   ).length;
-
-  if (cityBrokerCount === 0) notFound();
 
   permanentRedirect(
     cityBrokerCount >= minimumIndexableCityListings ? `/city/${canonicalSlug}` : "/brokers"

@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { redirectedCitySlugs } from "./src/lib/cities";
+import { redirectedCitySlugs, retiredCitySlugs } from "./src/lib/cities";
 import { brokerSlugRedirects } from "./src/lib/broker-redirects";
 
 const nextConfig: NextConfig = {
@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
       ...redirectedCitySlugs().map(({ from, to }) => ({
         source: `/city/${from}`,
         destination: `/city/${to}`,
+        permanent: true,
+      })),
+      // City paths we hold no record for. The directory is a real answer to
+      // "brokers in <city>"; a 404 is not.
+      ...retiredCitySlugs.map((from) => ({
+        source: `/city/${from}`,
+        destination: "/brokers",
         permanent: true,
       })),
       // A corrected display name changes the slug; the old path still has to
