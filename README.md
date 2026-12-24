@@ -2,6 +2,125 @@
 
 A directory of SEBI-registered Indian stock brokers.
 
+## State of the project
+
+Where things stand, for anyone (or any session) picking this up cold.
+
+### What the site is
+
+A directory of SEBI-registered Indian stock brokers at
+`https://www.niveshcheck.in`. It reports what SEBI's published equity-segment
+list says, and nothing else: no ratings, no recommendations, no claim about a
+broker's current status. Next.js App Router, deployed on Vercel, every page
+statically generated.
+
+### How data moves
+
+```
+SEBI's list view  ──fetch──>  src/data/sources/sebi-equity-brokers-<date>.html.gz
+                                        │
+                        import-sebi-brokers.py --write
+                                        ↓
+                              data/brokers-staging.json        every INZ registration,
+                                        │                      published or not
+                            a person reviewing a diff
+                                        ↓
+                              src/data/brokers.json            what the site renders
+```
+
+The arrows only go one way, and the last one is not automated. Nothing writes
+`src/data/brokers.json` but a person. See the next section for what each file
+is.
+
+Today: **375** published records (372 listed, 3 carrying a status), reviewed
+against SEBI's **22 December 2026** list. **1,476** staged, of which **904** new
+records clear the publish gate and none has been released. Publishing happens in
+waves, by hand.
+
+### Publish gate
+
+A staged record may be published when it has an INZ registration number, a
+recorded address, and at least one real equity exchange. Clearing-corporation
+rows do not count as an exchange. INB numbers are the pre-2017 segment-wise
+regime and are never imported.
+
+### Statuses
+
+A published record can carry a status, which takes it out of every listing and
+count while keeping its page alive, because the URL is indexed:
+
+| status | means | page |
+| --- | --- | --- |
+| *(none)* | on SEBI's list, listed normally | indexable |
+| `not_on_sebi_list` | the registration number is no longer on SEBI's list | kept, **indexable**, shows a dated notice and reads in the past tense |
+| `no_equity_exchange` | on the list, but SEBI records no equity exchange | kept, **noindex** |
+
+`not_on_sebi_list` never says "cancelled". We know the number is absent from a
+list; we do not know why.
+
+### Scripts
+
+| script | does |
+| --- | --- |
+| `scripts/import-sebi-brokers.py` | fetches SEBI's list, parses `.xls`/`.html`/`.html.gz`, writes the staging table and a change report |
+| `scripts/record-snapshot.py` | appends a snapshot's date, row count and both checksums to the sources README |
+| `scripts/render-refresh-pr.py` | renders the weekly pull-request body from the staging file |
+| `scripts/validate-broker-data.mjs` | validates the published set (`npm run validate:data`, and `prebuild`) |
+| `scripts/check-rendered-spacing.mjs` | after a build, finds spaces JSX dropped at interpolation seams (`postbuild`) |
+| `scripts/lib/locality.mjs` | resolves a city from an address, for the validator |
+| `scripts/data/locality-city-map.json` | the city/locality vocabulary, shared by the Python and Node resolvers |
+
+The city resolver exists twice, in Python for the importer and in JavaScript for
+the validator, because the importer must be Python to read `.xls` and the
+validator is a plain Node script. The vocabulary — the part that changes — is
+shared, and the two were checked to agree on all 1,476 staged records.
+
+### The weekly job
+
+`.github/workflows/sebi-data-refresh.yml`. Runs on demand from the Actions tab,
+and weekly on a Monday 06:00 IST schedule once that schedule is uncommented in
+the workflow file. It fetches the current list, rewrites the staging table, records the snapshot,
+and opens or updates **one** pull request. It may change `data/` and
+`src/data/sources/` and nothing else. It never commits to `main`, never
+approves and never merges. `main` requires a pull request.
+
+### Guards
+
+Each of these exists because of something that actually went wrong, or would
+have:
+
+- **Coverage (exit 2).** SEBI's pages each state the slice they hold; those
+  slices must tile 1..N exactly once. A short fetch would otherwise read as mass
+  deregistration.
+- **Drop-off (exit 3).** If more than five published records are absent from one
+  snapshot, the report prints and nothing is written. Records already marked
+  `not_on_sebi_list` are expected to be absent and do not count, or the budget
+  would shrink permanently.
+- **Path guard.** The job fails if anything outside `data/` and
+  `src/data/sources/` moved.
+- **City contradiction.** The build fails when a stored city contradicts the
+  locality resolution of the record's own address. A city is the city of the
+  SEBI-registered address, which is printed on the page.
+- **Redirect shadowing.** Redirects are matched before filesystem routes, so the
+  build fails if a `/city/<slug>` redirect has listings behind it.
+- **Reserved and redirected slugs.** A record may not take the slug `page`, or
+  any slug that redirects elsewhere.
+- **Rendered spacing.** JSX silently drops the leading space of a text node
+  spanning several lines; this reads the built HTML instead of the source.
+- **Snapshot checksums.** Snapshots are stored gzipped with no timestamp in the
+  header, so a snapshot's hash is a function of its bytes, and both the stored
+  and uncompressed hashes are recorded.
+
+### Routing notes
+
+Pagination is path-based (`/brokers/page/2`), 50 a page, page 1 at the bare
+path, `?page=` gone. City pages need five listed records to be indexed; thinner
+ones render `noindex`. `/best/<city>` is retired and redirects everything,
+including cities we have never heard of, so nothing under it 404s. Unknown
+`/city/<slug>` still 404s. Renamed brokers keep their old slug alive with a 308.
+
+---
+
 ## Broker data: which file is the source of truth
 
 Three files, in the order data moves through them.

@@ -15,6 +15,14 @@ name: SEBI data refresh
 
 on:
   workflow_dispatch:
+    inputs:
+      force_pr:
+        description: >-
+          Open a throwaway TEST pull request even when SEBI's list has not
+          changed, to check that the pull-request step works without waiting
+          for SEBI to publish. Close the pull request afterwards.
+        type: boolean
+        default: false
   # The weekly schedule is enabled once a manual run has shown that SEBI
   # answers a GitHub-hosted runner at all.
   # schedule:
@@ -112,7 +120,6 @@ jobs:
           fi
 
       - name: Read the list date
-        if: steps.changes.outputs.changed == 'true'
         id: source
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
@@ -134,6 +141,40 @@ jobs:
           git add data src/data/sources
           git commit -m "SEBI data refresh — ${{ steps.source.outputs.as_on }}"
           git push --force origin data/sebi-refresh
+
+      - name: Open a throwaway test pull request
+        # Only when there was nothing to open and a person asked for it from
+        # the Actions tab. A scheduled run has no inputs, so this cannot fire
+        # on a Monday.
+        if: steps.changes.outputs.changed == 'false' && inputs.force_pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: TEST — SEBI refresh (no changes) — ${{ steps.source.outputs.as_on }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Branched from main, not from whatever ref this ran on, and holding
+          # a single empty commit: the point is to prove the pull-request step
+          # works, so the pull request must propose no change to anything.
+          git fetch --depth=1 origin main
+          git checkout -B data/sebi-refresh-test FETCH_HEAD
+          git commit --allow-empty -m "$TITLE"
+          git push --force origin data/sebi-refresh-test
+
+          {
+            echo "> **This is a test pull request and proposes no change.** It was"
+            echo "> opened by running the refresh job with \`force_pr\` set, to check"
+            echo "> that the pull-request step works without waiting for SEBI to"
+            echo "> publish a new list. Its branch holds one empty commit. Close it."
+            echo
+            echo "---"
+            echo
+            python3 scripts/render-refresh-pr.py
+          } > /tmp/pr-body.md
+
+          gh pr create --base main --head data/sebi-refresh-test \
+            --title "$TITLE" --body-file /tmp/pr-body.md
 
       - name: Open or update the pull request
         if: steps.changes.outputs.changed == 'true'
