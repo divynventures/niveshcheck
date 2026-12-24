@@ -167,14 +167,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          # Branched from main, not from whatever ref this ran on, and holding
-          # a single empty commit: the point is to prove the pull-request step
-          # works, so the pull request must propose no change to anything.
-          git fetch --depth=1 origin main
-          git checkout -B data/sebi-refresh-test FETCH_HEAD
-          git commit --allow-empty -m "$TITLE"
-          git push --force origin data/sebi-refresh-test
-
+          # Rendered before switching branches. A forced run leaves the working
+          # tree clean, so checking out main succeeds and quietly replaces the
+          # staging file this run produced with main's older one -- which once
+          # gave a pull request whose title and body named different dates.
           {
             echo "> **This is a test pull request and proposes no change.** It was"
             echo "> opened by running the refresh job with \`force_pr\` set, to check"
@@ -185,6 +181,14 @@ jobs:
             echo
             python3 scripts/render-refresh-pr.py
           } > /tmp/pr-body.md
+
+          # Branched from main, not from whatever ref this ran on, and holding
+          # a single empty commit: the point is to prove the pull-request step
+          # works, so the pull request must propose no change to anything.
+          git fetch --depth=1 origin main
+          git checkout -B data/sebi-refresh-test FETCH_HEAD
+          git commit --allow-empty -m "$TITLE"
+          git push --force origin data/sebi-refresh-test
 
           gh pr create --base main --head data/sebi-refresh-test \
             --title "$TITLE" --body-file /tmp/pr-body.md
