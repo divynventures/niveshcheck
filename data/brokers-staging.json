@@ -53925,7 +53925,8 @@
     }
   ],
   "changeReport": {
-    "missingFromSnapshot": [
+    "missingFromSnapshot": [],
+    "alreadyMarkedAbsent": [
       {
         "sebiRegNo": "INZ000320338",
         "slug": "dexif-security-broking-private-limited",
@@ -54037,5 +54038,33 @@
         "field": "address"
       }
     ]
+  },
+  "sourceAnomalies": {
+    "truncatedTradeNames": [
+      {
+        "sebiRegNo": "INZ000183334",
+        "sourceTradeName": "TOWER RESEARCH CAPITAL MARKETS INDIA PRIVATE LIMIT"
+      },
+      {
+        "sebiRegNo": "INZ000255337",
+        "sourceTradeName": "SHREE NAVKAR INTERMEDIATORY SERVICES PRIVATE LIMIT"
+      },
+      {
+        "sebiRegNo": "INZ000294632",
+        "sourceTradeName": "INCRED CAPITAL WEALTH PORTFOLIO MANAGERS PRIVATE L"
+      }
+    ],
+    "nonExchangeValues": {
+      "GREENLAKE ASIA HOLDINGS II PTE. LIMITED.": {
+        "note": "Not an exchange or clearing corporation; appears to be a SEBI data-entry error.",
+        "rows": 2,
+        "regNos": [
+          "INZ000261338",
+          "INZ000298936"
+        ]
+      }
+    },
+    "unmappedExchanges": {},
+    "rowsWithNoRegistrationNumber": 0
   }
 }

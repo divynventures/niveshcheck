@@ -1,0 +1,139 @@
+# Weekly refresh of the staged SEBI data.
+#
+# What this job may change: data/brokers-staging.json and a new snapshot under
+# src/data/sources/. Nothing else. src/data/brokers.json is the published set
+# and is changed by a person reviewing a diff, never by this job, so merging
+# its pull request changes nothing on the site.
+#
+# The job fails loudly rather than opening a doubtful pull request. The
+# importer exits 2 when the fetched snapshot does not cover SEBI's list exactly
+# once, and 3 when more published records are missing than one week could
+# plausibly account for. Either way no branch is pushed and GitHub emails the
+# failure, because a short fetch read as mass deregistration is the one way
+# this pipeline could do real damage.
+name: SEBI data refresh
+
+on:
+  workflow_dispatch:
+  # The weekly schedule is enabled once a manual run has shown that SEBI
+  # answers a GitHub-hosted runner at all.
+  # schedule:
+  #   # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
+  #   - cron: "30 0 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sebi-data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    # SEBI is fetched one page at a time with a pause between requests, which
+    # takes several minutes by design.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch SEBI's current list and rebuild the staging table
+        run: |
+          set +e
+          python3 scripts/import-sebi-brokers.py --fetch --write
+          code=$?
+          set -e
+          case "$code" in
+            0)
+              echo "Importer finished normally."
+              ;;
+            2)
+              echo "::error title=Snapshot incomplete::The fetched list does not cover every row of SEBI's list exactly once (exit 2). Nothing was written and no pull request was opened. Re-run once SEBI is responding properly."
+              exit 2
+              ;;
+            3)
+              echo "::error title=Drop-off guard tripped::More published records are absent from this snapshot than one run is allowed to drop (exit 3). The report is in the log above. Nothing was written and no pull request was opened."
+              exit 3
+              ;;
+            *)
+              echo "::error title=Importer failed::Exit code $code. No pull request was opened."
+              exit "$code"
+              ;;
+          esac
+
+      - name: Refuse to touch anything but staged data and the snapshot
+        run: |
+          unexpected=$(git status --porcelain \
+            | sed 's/^...//' \
+            | grep -v -E '^(data/|src/data/sources/)' || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error title=Unexpected changes::This job may only change data/ and src/data/sources/. It also changed:"
+            echo "$unexpected"
+            exit 1
+          fi
+          echo "Only staged data and the snapshot changed."
+
+      - name: Decide whether there is anything to open
+        id: changes
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "SEBI's list is unchanged since the last run. Nothing to open."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git status --short
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Read the list date
+        if: steps.changes.outputs.changed == 'true'
+        id: source
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime, json
+          data = json.load(open("data/brokers-staging.json"))
+          day = datetime.date.fromisoformat(data["sourceListDate"])
+          print(f"as_on={day.day} {day:%B} {day.year}")
+          print(f"iso={data['sourceListDate']}")
+          PY
+
+      - name: Commit to the refresh branch
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Rebuilt from the triggering commit every run, so the branch is
+          # always main plus one week's data rather than an accumulation.
+          git checkout -B data/sebi-refresh
+          git add data src/data/sources
+          git commit -m "SEBI data refresh — ${{ steps.source.outputs.as_on }}"
+          git push --force origin data/sebi-refresh
+
+      - name: Open or update the pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: SEBI data refresh — ${{ steps.source.outputs.as_on }}
+        run: |
+          python3 scripts/render-refresh-pr.py > /tmp/pr-body.md
+          existing=$(gh pr list --head data/sebi-refresh --state open \
+            --json number --jq '.[0].number // empty')
+
+          set +e
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --title "$TITLE" --body-file /tmp/pr-body.md
+          else
+            gh pr create --base main --head data/sebi-refresh \
+              --title "$TITLE" --body-file /tmp/pr-body.md
+          fi
+          code=$?
+          set -e
+
+          if [ "$code" -ne 0 ]; then
+            echo "::error title=Could not open the pull request::The branch data/sebi-refresh is pushed and holds this week's data, but the pull request could not be created. If the message above mentions permissions, enable Settings -> Actions -> General -> Allow GitHub Actions to create and approve pull requests, then re-run this job."
+            exit "$code"
+          fi

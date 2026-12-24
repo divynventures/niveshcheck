@@ -670,15 +670,22 @@ def comparable(value: str) -> str:
 
 def change_report(records: dict, live: list[dict]) -> dict:
     """Differences against the live directory. Nothing here is auto-applied."""
-    report = {"missingFromSnapshot": [], "nameChanged": [], "addressChanged": [],
-              "exchangesChanged": [], "cosmeticOnly": []}
+    report = {"missingFromSnapshot": [], "alreadyMarkedAbsent": [], "nameChanged": [],
+              "addressChanged": [], "exchangesChanged": [], "cosmeticOnly": []}
     site_codes = {"NSE", "BSE", "MSEI"}
 
     for broker in live:
         reg_no = broker["sebiRegNo"]
         record = records.get(reg_no)
         if record is None:
-            report["missingFromSnapshot"].append(
+            # A record already carrying not_on_sebi_list is absent because we
+            # recorded it as absent. Reporting it again every week would bury
+            # the real news, and counting it against the drop-off guard would
+            # shrink that budget permanently as more are confirmed gone.
+            bucket = ("alreadyMarkedAbsent"
+                      if broker.get("status") == "not_on_sebi_list"
+                      else "missingFromSnapshot")
+            report[bucket].append(
                 {"sebiRegNo": reg_no, "slug": broker["slug"], "name": broker["name"]}
             )
             continue
@@ -860,6 +867,28 @@ def main() -> None:
         "recordCount": len(staged),
         "records": staged,
         "changeReport": report,
+        # Carried into the file, not just printed, so a review of this run can
+        # be assembled from the file alone -- which is what the weekly job does
+        # to write its pull request.
+        "sourceAnomalies": {
+            "truncatedTradeNames": [
+                {"sebiRegNo": record["sebiRegNo"],
+                 "sourceTradeName": record["sourceTradeName"]}
+                for record in staged if record["tradeNameWasTruncated"]
+            ],
+            "nonExchangeValues": {
+                name: {
+                    "note": KNOWN_SOURCE_ANOMALIES[name],
+                    "rows": info["rows"],
+                    "regNos": sorted(info["regNos"]),
+                }
+                for name, info in sorted(tally["anomalies"].items())
+            },
+            "unmappedExchanges": dict(
+                sorted(tally["unmappedExchanges"].items(), key=lambda kv: -kv[1])
+            ),
+            "rowsWithNoRegistrationNumber": tally["noRegNo"],
+        },
     }
     STAGING_FILE.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
     print()
