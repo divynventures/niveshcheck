@@ -23,11 +23,9 @@ on:
           for SEBI to publish. Close the pull request afterwards.
         type: boolean
         default: false
-  # The weekly schedule is enabled once a manual run has shown that SEBI
-  # answers a GitHub-hosted runner at all.
-  # schedule:
-  #   # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
-  #   - cron: "30 0 * * 1"
+  schedule:
+    # 06:00 IST on Monday. GitHub schedules in UTC, and IST is UTC+5:30.
+    - cron: "30 0 * * 1"
 
 # contents: write to push the refresh branch, pull-requests: write to open or
 # update one pull request. Nothing more. This job must never approve or merge

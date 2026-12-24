@@ -77,9 +77,8 @@ shared, and the two were checked to agree on all 1,476 staged records.
 
 ### The weekly job
 
-`.github/workflows/sebi-data-refresh.yml`. Runs on demand from the Actions tab,
-and weekly on a Monday 06:00 IST schedule once that schedule is uncommented in
-the workflow file. It fetches the current list, rewrites the staging table, records the snapshot,
+`.github/workflows/sebi-data-refresh.yml`. Mondays at 06:00 IST, and on demand
+from the Actions tab. It fetches the current list, rewrites the staging table, records the snapshot,
 and opens or updates **one** pull request. It may change `data/` and
 `src/data/sources/` and nothing else. It never commits to `main`, never
 approves and never merges. `main` requires a pull request.
