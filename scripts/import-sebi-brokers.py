@@ -37,6 +37,7 @@ Snapshot formats:
 from __future__ import annotations
 
 import argparse
+import gzip
 import html as html_module
 import json
 import random
@@ -219,10 +220,53 @@ def derive_city(address: str, cities: dict, matchers: list) -> dict:
 
 # ------------------------------------------------------------------ snapshot
 
+def snapshot_format(path: Path) -> str:
+    """
+    A snapshot's real format, ignoring any compression suffix, so that
+    sebi-equity-brokers-2026-12-23.html.gz reads as an HTML snapshot.
+    """
+    name = path.name.lower()
+    if name.endswith(".gz"):
+        name = name[: -len(".gz")]
+    return Path(name).suffix
+
+
+def snapshot_bytes(path: Path) -> bytes:
+    """
+    A snapshot's bytes exactly as SEBI served them, un-gzipping if stored so.
+
+    Deliberately bytes, and deliberately not read_text: text mode translates
+    CRLF to LF, and SEBI's HTML is full of CRLF. Decoding and re-encoding would
+    rewrite roughly 1.2 kB of every snapshot, so a stored copy would no longer
+    be the thing that was downloaded and its recorded checksum would never
+    match the original.
+    """
+    raw = path.read_bytes()
+    return gzip.decompress(raw) if path.name.lower().endswith(".gz") else raw
+
+
+def read_document(path: Path) -> str:
+    """A snapshot decoded for parsing. Storage is handled in bytes."""
+    return snapshot_bytes(path).decode("utf-8", errors="replace")
+
+
+def write_gzip(path: Path, data: bytes) -> None:
+    """
+    Writes bytes gzipped, with no timestamp in the header.
+
+    gzip records the time of compression by default, which would give the same
+    snapshot a different checksum on every run and make a recorded hash say
+    nothing about the content. mtime=0 keeps the file a function of its bytes.
+    """
+    with gzip.GzipFile(filename=str(path), mode="wb", compresslevel=9, mtime=0) as handle:
+        handle.write(data)
+
+
 def newest_snapshot() -> Path:
     snapshots = sorted(
-        p for p in SOURCE_DIR.glob("sebi-equity-brokers-*")
-        if p.suffix.lower() in {".xls", ".html"}
+        (p for p in SOURCE_DIR.glob("sebi-equity-brokers-*")
+         if snapshot_format(p) in {".xls", ".html"}),
+        key=lambda p: (source_list_date(p), p.name),
     )
     if not snapshots:
         sys.exit(f"no snapshot found in {SOURCE_DIR}")
@@ -246,7 +290,10 @@ def read_xls_rows(path: Path) -> list[dict]:
     except ImportError:
         sys.exit("reading a .xls snapshot needs xlrd: pip install 'xlrd==1.2.0'")
 
-    sheet = xlrd.open_workbook(str(path)).sheet_by_index(0)
+    book = (xlrd.open_workbook(file_contents=snapshot_bytes(path))
+            if path.name.lower().endswith(".gz")
+            else xlrd.open_workbook(str(path)))
+    sheet = book.sheet_by_index(0)
 
     def cell(row: int, col: int) -> str:
         value = sheet.cell_value(row, col)
@@ -274,7 +321,7 @@ def read_html_rows(path: Path) -> list[dict]:
     Parses SEBI's own list view. Each record is a run of label/value pairs that
     begins at the "Name" label, so a repeat of that label starts a new record.
     """
-    document = path.read_text(encoding="utf-8", errors="replace")
+    document = read_document(path)
     rows: list[dict] = []
     current: dict | None = None
     unknown_labels: set[str] = set()
@@ -410,8 +457,10 @@ def fetch_snapshot() -> Path:
         if (index + 1) % 25 == 0 or index + 1 == pages:
             print(f"  {index + 1}/{pages}")
 
-    target = SOURCE_DIR / f"sebi-equity-brokers-{list_date}.html"
-    target.write_text("".join(bodies), encoding="utf-8")
+    # Stored gzipped: one list is ~6 MB of HTML and every week's is kept, so
+    # raw would add ~300 MB a year to the repository for ~12 MB of content.
+    target = SOURCE_DIR / f"sebi-equity-brokers-{list_date}.html.gz"
+    write_gzip(target, "".join(bodies).encode("utf-8"))
     print(f"  saved {target.relative_to(ROOT)}")
 
     audit = verify_html_coverage(target)
@@ -430,7 +479,7 @@ def verify_html_coverage(path: Path) -> dict:
     tile 1..N with no gap and no overlap. A snapshot that fails this is short
     of records, and importing it would read missing rows as deregistrations.
     """
-    document = path.read_text(encoding="utf-8", errors="replace")
+    document = read_document(path)
     # Each page prints its range twice, above and below the records, so
     # identical ranges collapse. A page that wrongly repeated another page's
     # records still shows up, as the range it should have held goes missing.
@@ -465,7 +514,7 @@ def verify_html_coverage(path: Path) -> dict:
 
 
 def verify_coverage(path: Path) -> dict:
-    if path.suffix.lower() == ".html":
+    if snapshot_format(path) == ".html":
         return verify_html_coverage(path)
     # A workbook is one sheet read start to finish; there is nothing to tile.
     return {"ok": True, "reason": "workbook read whole; no pagination to verify",
@@ -473,7 +522,7 @@ def verify_coverage(path: Path) -> dict:
 
 
 def read_rows(path: Path) -> list[dict]:
-    return read_xls_rows(path) if path.suffix.lower() == ".xls" else read_html_rows(path)
+    return read_xls_rows(path) if snapshot_format(path) == ".xls" else read_html_rows(path)
 
 
 # -------------------------------------------------------------------- naming
